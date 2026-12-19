@@ -1,19 +1,22 @@
 <div class="modal-backdrop" (click)="close.emit()">
-  <section class="modal-card operation-modal opening-modal" role="dialog" aria-modal="true" aria-label="Apertura de inventario" (click)="$event.stopPropagation()">
+  <section class="modal-card operation-modal opening-modal" role="dialog" aria-modal="true" aria-label="Inventario Inicial" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Apertura de inventario</h2>
+      <h2>Inventario Inicial</h2>
       <button type="button" class="icon-button" aria-label="Cerrar" (click)="close.emit()"><app-icon name="close" /></button>
     </div>
-    @if (loading()) { <p class="opening-loading">Cargando apertura…</p> }
+    @if (loading()) { <p class="opening-loading">Cargando inventario…</p> }
     @else {
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       @if (!editing() && opening(); as current) {
         <div class="opening-content">
-          <p>Fecha de corte: <strong>{{ current.header.cutoffAt | date:'dd/MM/yyyy HH:mm':'-0400' }}</strong></p>
+          <div class="opening-cutoff"><app-icon name="inventory" /><div><span>Fecha de corte</span><strong>{{ current.header.cutoffAt | date:'dd/MM/yyyy HH:mm':'-0400' }}</strong></div></div>
           <div class="opening-totals"><span><small>Peso inicial</small><strong>{{ current.totals.weight | number:'1.2-2' }} g</strong></span><span><small>Valor de costo</small><strong>{{ current.totals.value | number:'1.2-2' }} Bs.</strong></span></div>
-          <div class="opening-list">
+          <h3 class="opening-section-title">Lotes registrados</h3><div class="opening-list">
             @for (lot of current.lots; track lot.id) {
-              <div class="opening-summary-row"><div><strong>{{ categoryName(lot.categoryCode) }} · {{ lot.lengthCm }} cm</strong><small>Lote {{ lot.order }} · costo {{ lot.costPerGram | number:'1.2-2' }} Bs./g @if (lot.costEstimated) { · estimado } @if (lot.originDate) { · origen {{ lot.originDate | date:'dd/MM/yyyy' }} }</small>@if (lot.note) { <small>{{ lot.note }}</small> }</div><div class="opening-amount"><strong>{{ lot.remainingWeight | number:'1.2-2' }} g</strong><small>de {{ lot.originalWeight | number:'1.2-2' }} g iniciales</small></div></div>
+              <article class="opening-summary-row">
+                <div><strong>{{ categoryName(lot.categoryCode) }} · {{ lot.lengthCm }} cm</strong><small>Lote {{ lot.order }} · {{ lot.costPerGram | number:'1.2-2' }} Bs./g</small></div>
+                <div class="opening-amount"><small>Disponible</small><strong>{{ lot.remainingWeight | number:'1.2-2' }} g</strong><small>Inicial: {{ lot.originalWeight | number:'1.2-2' }} g</small></div>
+              </article>
             }
           </div>
 
@@ -21,10 +24,9 @@
         </div>
       } @else if (editing()) {
         <form class="opening-content" (ngSubmit)="preview()">
-          <p>Registra el cabello contado en la fecha de corte. Coloca primero el lote más antiguo de cada tipo. Cada peso y costo admite dos decimales.</p>
           <label class="field-label"><span>Fecha y hora de corte (Bolivia) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="datetime-local" name="cutoff" [(ngModel)]="cutoffLocal" (ngModelChange)="changed()" required /></label>
           @if (opening()) { <label class="field-label"><span>Motivo de la corrección <span class="required-mark" aria-hidden="true">*</span></span><textarea class="field-input" name="reason" [(ngModel)]="reason" minlength="3" maxlength="500" required></textarea></label> }
-          <div class="opening-lots">
+          <h3 class="opening-section-title">Lotes de cabello</h3><div class="opening-lots">
             @for (lot of lots; track $index; let index = $index) {
               <section class="opening-lot">
                 <div class="opening-lot-head"><strong>Lote {{ index + 1 }}</strong><div><button type="button" class="icon-button" [disabled]="index === 0" aria-label="Mover lote arriba" (click)="move(index, -1)">↑</button><button type="button" class="icon-button" [disabled]="index === lots.length - 1" aria-label="Mover lote abajo" (click)="move(index, 1)">↓</button><button type="button" class="connected-delete" [disabled]="lots.length === 1" aria-label="Quitar lote" (click)="removeLot(index)"><app-icon name="trash" /></button></div></div>
@@ -33,14 +35,11 @@
                   <label class="field-label"><span>Longitud <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" [name]="'length' + index" [(ngModel)]="lot.lengthCm" (ngModelChange)="changed()" required><option [ngValue]="null">Selecciona</option>@for (length of lengths(); track length.centimeters) { <option [ngValue]="length.centimeters">{{ length.centimeters }} cm</option> }</select></label>
                   <label class="field-label"><span>Peso inicial (g) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="text" inputmode="decimal" [name]="'weight' + index" [(ngModel)]="lot.weight" (ngModelChange)="changed()" required /></label>
                   <label class="field-label"><span>Costo por gramo (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="text" inputmode="decimal" [name]="'cost' + index" [(ngModel)]="lot.costPerGram" (ngModelChange)="changed()" required /></label>
-                  <label class="field-label">Fecha de origen, si se conoce<input class="field-input" type="date" [name]="'origin' + index" [(ngModel)]="lot.originDate" (ngModelChange)="changed()" /></label>
-                  <label class="field-label">Observación<input class="field-input" type="text" [name]="'note' + index" [(ngModel)]="lot.note" (ngModelChange)="changed()" maxlength="300" /></label>
                 </div>
-                <label class="opening-check"><input type="checkbox" [name]="'estimated' + index" [(ngModel)]="lot.costEstimated" (ngModelChange)="changed()" /> El costo es estimado</label>
               </section>
             }
           </div>
-          <button type="button" class="btn btn-outline" (click)="addLot()"><app-icon name="plus" /> Agregar lote</button>
+          <button type="button" class="btn btn-outline opening-add" (click)="addLot()"><app-icon name="plus" /> Agregar lote</button>
         </form>
         <div class="opening-actions opening-toolbar">
           @if (previewData(); as preview) { <div class="opening-preview" role="status"><strong>Revisa antes de confirmar</strong><span>{{ preview.lotCount }} lotes · {{ preview.totalWeight | number:'1.2-2' }} g · costo {{ preview.totalValue | number:'1.2-2' }} Bs.</span><small>Se recalcularán las ventas afectadas. La corrección se rechazará si falta stock.</small></div> }

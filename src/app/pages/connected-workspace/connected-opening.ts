@@ -26,7 +26,7 @@ type FormLot = {
 };
 
 const emptyLot = (): FormLot => ({ id: null, categoryCode: '', lengthCm: null,
-  weight: '', costPerGram: '', costEstimated: true, originDate: '', note: '' });
+  weight: '', costPerGram: '', costEstimated: false, originDate: '', note: '' });
 const boliviaLocal = (value: Date | string): string => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hour12: false,
