@@ -1,4 +1,3 @@
-import { AuditHistory } from '../../shared/audit-history/audit-history';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
@@ -6,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiClient } from '../../data/api-client';
 import { AuthSession } from '../../data/auth-session';
 import { hasTwoDecimalPlaces, lineValue, sumMoney } from '../../data/money';
-import { PurchaseDetail, PurchaseLine, PurchasePayment, PurchaseReceipt, PurchaseStatus, PurchaseSummary } from '../../data/purchase-api';
+import { PurchaseDetail, PurchaseLine, PurchaseReceipt, PurchaseStatus, PurchaseSummary } from '../../data/purchase-api';
 import { Icon } from '../../shared/icon/icon';
 
 type Category = { code: string; displayName: string };
@@ -14,7 +13,6 @@ type Length = { centimeters: number };
 type Supplier = { id: string; name: string };
 type SortKey = 'supplier' | 'value' | 'weight' | 'date' | 'status';
 type LineDraft = { id?: string; categoryCode: string; lengthCm: number | null; weight: number | null; receivedWeight?: number; pricePerGram: number | null };
-type PaymentMethod = PurchasePayment['method'];
 
 const emptyLine = (): LineDraft => ({ categoryCode: '', lengthCm: null, weight: null, pricePerGram: null });
 const boliviaNow = () => {
@@ -29,9 +27,9 @@ const boliviaNow = () => {
 @Component({
   selector: 'app-connected-purchases',
   standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe, Icon, AuditHistory],
+  imports: [FormsModule, DatePipe, DecimalPipe, Icon],
   templateUrl: './connected-purchases.html',
-  styleUrls: ['./connected-purchases.css', '../../shared/operation.css'],
+  styleUrls: ['./connected-purchases.css', '../../shared/operation.css', '../../shared/transaction-detail.css'],
 })
 export class ConnectedPurchases implements OnInit {
   private readonly api = inject(ApiClient);
@@ -82,6 +80,7 @@ export class ConnectedPurchases implements OnInit {
 
   supplierId = '';
   operationDate = boliviaNow().date;
+  todayDate(): string { return boliviaNow().date; }
   receiveNow = true;
   effectiveDate = boliviaNow().date;
   effectiveTime = boliviaNow().time;
@@ -92,19 +91,11 @@ export class ConnectedPurchases implements OnInit {
   receiptWeights: Record<string, number | null> = {};
   correctionReceiptId: string | null = null;
   correctionReason = '';
-  paymentEditingId: string | null = null;
-  paymentDate = boliviaNow().date;
-  paymentAmount: number | null = null;
-  paymentMethod: PaymentMethod = 'CASH';
-  paymentReference = '';
-  paymentReason = '';
   cancelReason = '';
   showCancel = false;
   private pendingRequest: { fingerprint: string; key: string } | null = null;
   private pendingReceiptRequest: { fingerprint: string; key: string } | null = null;
-  private pendingPaymentRequest: { fingerprint: string; key: string } | null = null;
   private editingVersion: number | null = null;
-  editingConfirmed = false;
 
   ngOnInit(): void { void this.load(); }
 
@@ -158,7 +149,6 @@ export class ConnectedPurchases implements OnInit {
     this.editReason = '';
     this.editingId = null;
     this.editingVersion = null;
-    this.editingConfirmed = false;
     this.formError.set('');
     this.pendingRequest = null;
     this.formOpen.set(true);
@@ -175,7 +165,6 @@ export class ConnectedPurchases implements OnInit {
     this.supplierId = detail.summary.supplierId;
     this.operationDate = detail.summary.operationDate;
     this.receiveNow = detail.summary.status === 'CONFIRMED';
-    this.editingConfirmed = detail.summary.status === 'CONFIRMED';
     this.editingVersion = detail.summary.version;
     this.lines = detail.lines.map(line => ({
       id: line.id, categoryCode: line.categoryCode, lengthCm: line.lengthCm,
@@ -197,6 +186,8 @@ export class ConnectedPurchases implements OnInit {
     if (this.busy() || this.session.account()?.role !== 'ADMIN') return;
     this.formError.set('');
     if (!this.supplierId || !this.operationDate) { this.formError.set('Selecciona el proveedor y la fecha de compra.'); return; }
+    if (this.operationDate > this.todayDate()) { this.formError.set('La fecha de compra no puede ser futura.'); return; }
+    if (!this.editing() && this.receiveNow && this.effectiveDate < this.operationDate) { this.formError.set('La recepción no puede ser anterior a la compra.'); return; }
     if (!this.editing() && this.receiveNow && !this.effectiveAt(this.effectiveDate, this.effectiveTime)) {
       this.formError.set('Indica la fecha y hora reales de recepción.'); return;
     }
@@ -259,7 +250,6 @@ export class ConnectedPurchases implements OnInit {
       this.detail.set(detail);
       this.editingId = id;
       this.resetReceipt();
-      this.resetPayment();
       this.showCancel = false;
     } catch (error) { this.error.set(this.errorMessage(error)); }
   }
@@ -272,10 +262,6 @@ export class ConnectedPurchases implements OnInit {
   receiptTotal(receipt: PurchaseReceipt): number { return sumMoney(receipt.items.map(item => item.weight)); }
   receiptValue(receipt: PurchaseReceipt, lines: PurchaseLine[]): number {
     return sumMoney(receipt.items.map(item => lineValue(item.weight, lines.find(line => line.id === item.lineId)?.pricePerGram ?? 0)));
-  }
-  receiptItemLabel(detail: PurchaseDetail, lineId: string): string {
-    const line = detail.lines.find(item => item.id === lineId);
-    return line ? `${line.categoryName} · ${line.lengthCm} cm` : 'Tipo de cabello anterior';
   }
   resetReceipt(): void {
     const now = boliviaNow();
@@ -307,6 +293,7 @@ export class ConnectedPurchases implements OnInit {
   async saveReceipt(): Promise<void> {
     const detail = this.detail();
     if (!detail || this.busy() || this.session.account()?.role !== 'ADMIN') return;
+    if (this.receiptDate < detail.summary.operationDate) { this.detailError.set('La recepción no puede ser anterior a la compra.'); return; }
     const effectiveAt = this.effectiveAt(this.receiptDate, this.receiptTime);
     if (!effectiveAt) { this.detailError.set('Indica la fecha y hora reales de recepción.'); return; }
     const items = this.receiptLines(detail).map(line => ({ lineId: line.id, weight: Number(this.receiptWeights[line.id]) || 0 }));
@@ -348,56 +335,6 @@ export class ConnectedPurchases implements OnInit {
     if (!this.detailError()) this.resetReceipt();
   }
 
-  editPayment(payment: PurchasePayment): void {
-    this.paymentEditingId = payment.id;
-    this.paymentDate = payment.paymentDate;
-    this.paymentAmount = payment.amount;
-    this.paymentMethod = payment.method;
-    this.paymentReference = payment.reference ?? '';
-    this.paymentReason = '';
-    this.detailError.set('');
-  }
-  resetPayment(): void {
-    this.paymentEditingId = null;
-    this.paymentDate = boliviaNow().date;
-    this.paymentAmount = null;
-    this.paymentMethod = 'CASH';
-    this.paymentReference = '';
-    this.paymentReason = '';
-    this.pendingPaymentRequest = null;
-  }
-  async savePayment(): Promise<void> {
-    const detail = this.detail();
-    const amount = Number(this.paymentAmount);
-    if (!detail || !this.paymentDate || !Number.isFinite(amount) || amount <= 0 || !hasTwoDecimalPlaces(amount)) {
-      this.detailError.set('Indica fecha e importe positivo con hasta dos decimales.'); return;
-    }
-    if (this.paymentEditingId && !this.paymentReason.trim()) {
-      this.detailError.set('Indica el motivo de la corrección.'); return;
-    }
-    const id = detail.summary.id;
-    const body = { paymentDate: this.paymentDate, amount, method: this.paymentMethod,
-      reference: this.paymentReference.trim() };
-    const fingerprint = JSON.stringify({ id, body });
-    if (!this.paymentEditingId && this.pendingPaymentRequest?.fingerprint !== fingerprint) {
-      this.pendingPaymentRequest = { fingerprint, key: crypto.randomUUID() };
-    }
-    await this.detailChange(this.paymentEditingId ? 'PUT' : 'POST',
-      this.paymentEditingId ? `/api/purchases/${id}/payments/${this.paymentEditingId}` : `/api/purchases/${id}/payments`,
-      { ...(this.paymentEditingId ? { expectedVersion: detail.summary.version, reason: this.paymentReason.trim() }
-        : { requestKey: this.pendingPaymentRequest?.key }), ...body });
-    if (!this.detailError()) this.resetPayment();
-  }
-  async voidPayment(): Promise<void> {
-    const detail = this.detail();
-    if (!detail || !this.paymentEditingId || !this.paymentReason.trim()) {
-      this.detailError.set('Indica el motivo para anular el pago.'); return;
-    }
-    if (!confirm('¿Anular este pago? El saldo se recalculará y el movimiento permanecerá en el historial.')) return;
-    await this.detailChange('POST', `/api/purchases/${detail.summary.id}/payments/${this.paymentEditingId}/void`,
-      { expectedVersion: detail.summary.version, reason: this.paymentReason.trim() });
-    if (!this.detailError()) this.resetPayment();
-  }
   async cancelPurchase(): Promise<void> {
     const detail = this.detail();
     if (!detail || !this.cancelReason.trim()) { this.detailError.set('Indica el motivo de anulación.'); return; }
@@ -427,10 +364,7 @@ export class ConnectedPurchases implements OnInit {
     return `${date}T${time}:00-04:00`;
   }
   statusLabel(status: PurchaseStatus): string {
-    return status === 'CONFIRMED' ? 'Confirmado' : status === 'PENDING' ? 'Pendiente' : 'Anulada';
-  }
-  paymentLabel(method: PaymentMethod): string {
-    return { CASH: 'Efectivo', QR: 'QR', TRANSFER: 'Transferencia', OTHER: 'Otro' }[method];
+    return status === 'CONFIRMED' ? 'Recibida' : status === 'PENDING' ? 'Por recibir' : 'Anulada';
   }
   private errorMessage(error: unknown): string {
     if (!(error instanceof HttpErrorResponse)) return error instanceof Error ? error.message : 'No se pudo completar la operación. Inténtalo nuevamente.';

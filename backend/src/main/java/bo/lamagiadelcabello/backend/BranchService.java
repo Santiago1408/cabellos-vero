@@ -46,22 +46,24 @@ class BranchService {
         return db.query("SELECT * FROM branch_sale WHERE branch_id=? ORDER BY recorded_at DESC,id DESC LIMIT 100 OFFSET ?",(r,n)->{
             UUID saleId=(UUID)r.getObject("id");
             return new SaleView(saleId, (UUID)r.getObject("owner_user_id"), r.getString("customer"),r.getBigDecimal("weight"),
-                r.getBigDecimal("amount"),r.getBigDecimal("cost"),r.getBigDecimal("admin_share"),r.getBigDecimal("owner_share"),
+                r.getBigDecimal("amount"),r.getBigDecimal("price_per_kg"),r.getBigDecimal("cost"),r.getBigDecimal("admin_share"),r.getBigDecimal("owner_share"),
                 r.getString("method"),r.getString("note"),r.getTimestamp("recorded_at").toInstant(),instant(r.getTimestamp("voided_at")),
                 db.query("SELECT i.*,l.label FROM branch_sale_item i JOIN branch_lot l ON l.id=i.lot_id WHERE sale_id=? ORDER BY i.id",
                     (row,index)->new PortionView((UUID)row.getObject("lot_id"),row.getString("label"),row.getBigDecimal("weight"),row.getBigDecimal("cost")),saleId));
         },id,offset);
     }
     @Transactional
-    public UUID create(String name,UUID actor) {
+    public UUID create(String name,UUID actor) { return create(name,"#2563eb",actor); }
+    @Transactional
+    public UUID create(String name,String color,UUID actor) {
         admin(actor); UUID id=UUID.randomUUID();
-        db.update("INSERT INTO branch(id,name) VALUES (?,?)",id,text(name,160,true));
+        db.update("INSERT INTO branch(id,name,color) VALUES (?,?,?)",id,text(name,160,true),color(color));
         audit(id,actor,"BRANCH_CREATED",null,null,branch(id)); return id;
     }
     @Transactional
     public void edit(UUID id,BranchEdit input,UUID actor) {
         admin(actor); access(id,actor,true,false); var before=branch(id);
-        db.update("UPDATE branch SET name=?,active=? WHERE id=?",text(input.name(),160,true),input.active(),id);
+        db.update("UPDATE branch SET name=?,active=?,color=? WHERE id=?",text(input.name(),160,true),input.active(),color(input.color()),id);
         audit(id,actor,"BRANCH_UPDATED",reason(input.reason()),before,branch(id));
     }
     @Transactional
@@ -147,15 +149,16 @@ class BranchService {
         access(id,actor,true); var existing=existing("branch_sale",id,input.requestKey(),hash(input)); if(existing!=null) return existing;
         UUID owner=branch(id).ownerId(); if(owner==null) throw conflict("Asigna un dueño antes de registrar ventas.");
         var portions=consume(id,input.items());
-        BigDecimal cost=portions.stream().map(Consumed::cost).reduce(ZERO,BigDecimal::add),weight=portions.stream().map(Consumed::weight).reduce(ZERO,BigDecimal::add),amount=positive(input.amount(),"importe");
+        BigDecimal cost=portions.stream().map(Consumed::cost).reduce(ZERO,BigDecimal::add),weight=portions.stream().map(Consumed::weight).reduce(ZERO,BigDecimal::add),pricePerKg=positive(input.pricePerKg(),"precio por kilo"),amount=weight.multiply(pricePerKg).divide(new BigDecimal("1000"),2,RoundingMode.HALF_UP);
+        if(amount.signum()<=0)throw bad("El importe calculado debe ser de al menos Bs. 0.01.");
         if(amount.compareTo(cost)<0) throw bad("La venta no puede generar pérdida. El costo del cabello seleccionado es Bs. "+cost.toPlainString()+".");
         if(input.method()==null || !Set.of("CASH","QR","TRANSFER","OTHER").contains(input.method())) throw bad("Selecciona un método de pago válido.");
         BigDecimal admin=adminShare(amount.subtract(cost)),ownerShare=amount.subtract(cost).subtract(admin); UUID sale=UUID.randomUUID();
-        db.update("INSERT INTO branch_sale(id,branch_id,owner_user_id,customer,weight,amount,cost,admin_share,owner_share,method,note,actor_user_id,request_key,request_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            sale,id,owner,text(input.customer(),160,false),weight,amount,cost,admin,ownerShare,input.method(),text(input.note(),500,false),actor,input.requestKey(),hash(input));
+        db.update("INSERT INTO branch_sale(id,branch_id,owner_user_id,customer,weight,amount,cost,admin_share,owner_share,method,note,actor_user_id,request_key,request_hash,price_per_kg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            sale,id,owner,text(input.customer(),160,false),weight,amount,cost,admin,ownerShare,input.method(),text(input.note(),500,false),actor,input.requestKey(),hash(input),pricePerKg);
         for(var part:portions) db.update("INSERT INTO branch_sale_item(id,branch_id,sale_id,lot_id,weight,cost) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),id,sale,part.lotId(),part.weight(),part.cost());
         entry(id,"SALE",amount,ZERO,ZERO,admin,ownerShare,owner,"Cobro de venta",actor,sale,null,sale,hash(input));
-        audit(id,actor,"HEAD_SOLD",input.note(),null,Map.of("saleId",sale,"weight",weight,"amount",amount,"cost",cost,"adminShare",admin,"ownerShare",ownerShare,"items",portions)); return sale;
+        audit(id,actor,"HEAD_SOLD",input.note(),null,Map.of("saleId",sale,"weight",weight,"amount",amount,"pricePerKg",pricePerKg,"cost",cost,"adminShare",admin,"ownerShare",ownerShare,"items",portions)); return sale;
     }
     @Transactional
     public UUID cash(UUID id,CashInput input,UUID actor) {
@@ -247,7 +250,7 @@ class BranchService {
         return (UUID)rows.getFirst().get("id");
     }
     private BranchView branch(UUID id) {
-        return db.query("SELECT b.*,a.user_id,u.full_name FROM branch b LEFT JOIN branch_assignment a ON a.branch_id=b.id AND a.ended_at IS NULL LEFT JOIN app_user u ON u.id=a.user_id WHERE b.id=?",(r,n)->new BranchView((UUID)r.getObject("id"),r.getString("name"),r.getBoolean("active"),(UUID)r.getObject("user_id"),r.getString("full_name")),id)
+        return db.query("SELECT b.*,a.user_id,u.full_name FROM branch b LEFT JOIN branch_assignment a ON a.branch_id=b.id AND a.ended_at IS NULL LEFT JOIN app_user u ON u.id=a.user_id WHERE b.id=?",(r,n)->new BranchView((UUID)r.getObject("id"),r.getString("name"),r.getString("color"),r.getBoolean("active"),(UUID)r.getObject("user_id"),r.getString("full_name")),id)
             .stream().findFirst().orElseThrow(()->new Problem(HttpStatus.NOT_FOUND,"Sucursal no encontrada."));
     }
     private void access(UUID id,UUID actor,boolean write) {access(id,actor,write,true);}
@@ -291,7 +294,7 @@ class BranchService {
     private List<Audit> history(UUID id) {
         return db.query("SELECT h.*,u.full_name actor_name FROM branch_history h JOIN app_user u ON u.id=h.actor_user_id WHERE branch_id=? ORDER BY recorded_at DESC,h.id DESC LIMIT 500",(r,n)->new Audit(r.getLong("id"),r.getTimestamp("recorded_at").toInstant(),r.getString("event_type"),r.getString("actor_name"),r.getString("reason"),parse(r.getString("old_values")),parse(r.getString("new_values"))),id);
     }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Report report(UUID id,String from,String to,UUID actor) {
         admin(actor); access(id,actor,false);
         java.time.LocalDate start,end;
@@ -303,7 +306,7 @@ class BranchService {
             cashTotal(id,"ADVANCE_RETURN",start,end,true),cashTotal(id,"ADMIN_PROFIT",start,end,true),cashTotal(id,"OWNER_WITHDRAWAL",start,end,true)),id,start,end);
     }
     private BigDecimal cashTotal(UUID id,String kind,java.time.LocalDate start,java.time.LocalDate end,boolean outgoing) {
-        BigDecimal result=number("SELECT COALESCE(SUM(e.cash_delta),0) FROM branch_cash_entry e LEFT JOIN branch_cash_entry original ON original.id=e.reversal_of WHERE e.branch_id=? AND COALESCE(original.kind,e.kind)=? AND (e.recorded_at AT TIME ZONE 'America/La_Paz')::date BETWEEN ? AND ?",id,kind,start,end);
+        BigDecimal result=number("SELECT COALESCE(SUM(e.cash_delta),0) FROM branch_cash_entry e WHERE e.branch_id=? AND e.kind=? AND NOT EXISTS (SELECT 1 FROM branch_cash_entry reversal WHERE reversal.reversal_of=e.id) AND (e.recorded_at AT TIME ZONE 'America/La_Paz')::date BETWEEN ? AND ?",id,kind,start,end);
         return outgoing?result.negate():result;
     }
     private void audit(UUID branch,UUID actor,String event,String reason,Object old,Object value) {
@@ -321,24 +324,29 @@ class BranchService {
     private static Instant instant(java.sql.Timestamp t) {return t==null?null:t.toInstant();}
     private static String text(String value,int max,boolean required) {String s=value==null?"":value.trim();if(s.length()>max || required&&s.isBlank())throw bad("Completa el texto requerido (máximo "+max+" caracteres).");return s;}
     private static String reason(String s) {return text(s,500,true);}
+    private static String color(String value) {
+        if(value==null)return "#2563eb";
+        if(!Set.of("#2563eb","#16a34a","#dc2626","#9333ea","#db2777","#ea580c","#ca8a04","#0d9488","#4f46e5","#475569").contains(value))throw bad("Selecciona un color de la lista.");
+        return value;
+    }
     private static String username(String s) {s=text(s,80,true);if(!s.matches("[\\p{L}\\p{N}._-]+"))throw bad("El usuario solo admite letras, números, puntos y guiones, sin espacios.");return s;}
     private static void password(String s) {if(s==null||s.isBlank()||s.getBytes(StandardCharsets.UTF_8).length>72)throw bad("Indica una contraseña no vacía de hasta 72 bytes.");}
     private static Problem bad(String s) {return new Problem(HttpStatus.BAD_REQUEST,s);}
     private static Problem conflict(String s) {return new Problem(HttpStatus.CONFLICT,s);}
     private static Problem forbidden() {return new Problem(HttpStatus.FORBIDDEN,"No tienes acceso a esta sucursal o acción.");}
     static final class Problem extends RuntimeException {final HttpStatus status; Problem(HttpStatus status,String message){super(message);this.status=status;}}
-    record BranchView(UUID id,String name,boolean active,UUID ownerId,String ownerName){}
+    record BranchView(UUID id,String name,String color,boolean active,UUID ownerId,String ownerName){}
     record Balances(BigDecimal cash,BigDecimal capital,BigDecimal advance,BigDecimal adminDue,BigDecimal ownerDue,BigDecimal operatingCash,BigDecimal stockCost,BigDecimal stockWeight){}
     record Overview(BranchView branch,Balances balances){}
     record Owner(UUID id,String username,String fullName,String phone,boolean active,UUID branchId,String branchName){}
     record OwnerBalance(UUID ownerId,String ownerName,BigDecimal amount){}
     record Lot(UUID id,String kind,String label,String seller,BigDecimal originalWeight,BigDecimal remainingWeight,BigDecimal originalCost,BigDecimal remainingCost,String note,Instant recordedAt,Instant voidedAt,List<PortionView> sources){}
     record PortionView(UUID lotId,String label,BigDecimal weight,BigDecimal cost){}
-    record SaleView(UUID id,UUID ownerId,String customer,BigDecimal weight,BigDecimal amount,BigDecimal cost,BigDecimal adminShare,BigDecimal ownerShare,String method,String note,Instant recordedAt,Instant voidedAt,List<PortionView> items){}
+    record SaleView(UUID id,UUID ownerId,String customer,BigDecimal weight,BigDecimal amount,BigDecimal pricePerKg,BigDecimal cost,BigDecimal adminShare,BigDecimal ownerShare,String method,String note,Instant recordedAt,Instant voidedAt,List<PortionView> items){}
     record CashView(UUID id,String kind,BigDecimal cashDelta,BigDecimal advanceDelta,BigDecimal adminDelta,BigDecimal ownerDelta,String ownerName,String actorName,String note,Instant recordedAt,Instant confirmedAt,boolean reversed,UUID referenceId){}
     record Audit(long id,Instant changedAt,String eventType,String actorName,String reason,Object oldValues,Object newValues){}
     record Detail(BranchView branch,Balances balances,List<Lot> lots,List<SaleView> sales,List<CashView> cash,List<OwnerBalance> owners,List<Audit> history){}
-    record BranchEdit(String name,boolean active,String reason){}
+    record BranchEdit(String name,boolean active,String reason,String color){}
     record Assign(UUID ownerId,String reason){}
     record OwnerInput(String username,String fullName,String phone,String password){}
     record OwnerEdit(String username,String fullName,String phone,boolean active,String reason){}
@@ -346,7 +354,7 @@ class BranchService {
     record PurchaseInput(UUID requestKey,String label,String seller,BigDecimal weight,BigDecimal amount,String note){}
     record Part(UUID lotId,BigDecimal weight){}
     record MixInput(UUID requestKey,String label,List<Part> items,String note){}
-    record SaleInput(UUID requestKey,List<Part> items,BigDecimal amount,String method,String customer,String note){}
+    record SaleInput(UUID requestKey,List<Part> items,BigDecimal pricePerKg,String method,String customer,String note){}
     record CashInput(UUID requestKey,String kind,BigDecimal amount,UUID ownerId,String note){}
     record ReverseInput(UUID requestKey,String kind,UUID id,String reason){}
     record Consumed(UUID lotId,BigDecimal weight,BigDecimal cost){}

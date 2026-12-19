@@ -62,13 +62,13 @@
       <div class="modal-header"><h2>{{ editingId() ? 'Editar empleado' : 'Nuevo empleado' }}</h2><button type="button" class="icon-button" aria-label="Cerrar" (click)="closeForm()"><app-icon name="close" /></button></div>
       <form class="modal-form" (ngSubmit)="save()" novalidate>
         <div class="form-grid">
-          <label class="field-label">Nombre completo<input class="field-input" name="fullName" [(ngModel)]="draft.fullName" required /></label>
-          <label class="field-label">CI<input class="field-input" name="ci" [(ngModel)]="draft.ci" required /></label>
-          <label class="field-label">Fecha de nacimiento<input class="field-input" type="date" name="birthDate" [(ngModel)]="draft.birthDate" required /></label>
-          <label class="field-label">Celular<input class="field-input" type="tel" name="phone" [(ngModel)]="draft.phone" required /></label>
-          <label class="field-label">Usuario<input class="field-input" name="username" [(ngModel)]="draft.username" autocomplete="off" required /></label>
+          <label class="field-label"><span>Nombre completo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="fullName" [(ngModel)]="draft.fullName" required /></label>
+          <label class="field-label"><span>CI <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="ci" [(ngModel)]="draft.ci" required /></label>
+          <label class="field-label"><span>Fecha de nacimiento <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" name="birthDate" [(ngModel)]="draft.birthDate" required /></label>
+          <label class="field-label"><span>Celular <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="tel" name="phone" [(ngModel)]="draft.phone" required /></label>
+          <label class="field-label"><span>Usuario <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="username" [(ngModel)]="draft.username" autocomplete="off" required /></label>
           @if (!editingId()) {
-            <label class="field-label">Contraseña temporal<input class="field-input" type="password" name="password" [(ngModel)]="draft.password" autocomplete="new-password" minlength="8" required /></label>
+            <label class="field-label"><span>Contraseña temporal <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="password" [(ngModel)]="draft.password" autocomplete="new-password" minlength="8" required /></label>
           }
         </div>
         @if (editingId()) { <p class="inline-hint">Para cambiar la contraseña, usa «Restablecer contraseña» desde el detalle.</p> }
@@ -93,7 +93,7 @@
           <div><dt>Celular</dt><dd>{{ employee.phone }}</dd></div>
           <div><dt>Cuenta creada</dt><dd>{{ modifiedLabel(employee.createdAt) }}</dd></div>
         </dl>
-        @if (employee.modifiedAt) { <p class="modified-note">Última modificación: {{ modifiedLabel(employee.modifiedAt) }}</p> }
+
         @if (actionError()) { <p class="form-error" role="alert">{{ actionError() }}</p> }
         <div class="employee-detail-actions">
           <button type="button" class="btn btn-outline" (click)="openEdit(employee)"><app-icon name="edit" /> Editar</button>
@@ -104,20 +104,7 @@
             <button type="button" class="btn btn-outline" (click)="reactivate(employee)"><app-icon name="check" /> Reactivar</button>
           }
         </div>
-        <details class="employee-history">
-          <summary>Historial de la cuenta ({{ employee.changes.length }})</summary>
-          <ol>
-            @for (change of detailHistory(); track $index) {
-              <li>
-                <div class="employee-history-heading"><strong>{{ change.action }}</strong><time [attr.datetime]="change.at">{{ modifiedLabel(change.at) }}</time></div>
-                @if (change.action === 'Contraseña restablecida' || change.action === 'Contraseña cambiada') { <p>La contraseña no se muestra en el historial.</p> }
-                @for (row of changeRows(change); track row.label) {
-                  <div class="employee-history-row"><span>{{ row.label }}</span><span><small>Antes</small>{{ row.before }}</span><span><small>Después</small>{{ row.after }}</span></div>
-                }
-              </li>
-            }
-          </ol>
-        </details>
+
       </div>
     </section>
   </div>
@@ -142,8 +129,8 @@
       <div class="modal-header"><h2>Restablecer contraseña</h2><button type="button" class="icon-button" aria-label="Cerrar" (click)="closeReset()"><app-icon name="close" /></button></div>
       <form class="modal-form" (ngSubmit)="resetPassword()" novalidate>
         <p class="inline-hint">Contraseña temporal para <strong>{{ employee.fullName }}</strong>. Deberá cambiarla al iniciar sesión para acceder al sistema.</p>
-        <label class="field-label">Contraseña temporal<input class="field-input" type="password" name="newPassword" [(ngModel)]="newPassword" autocomplete="new-password" minlength="8" required /></label>
-        <label class="field-label">Repetir contraseña<input class="field-input" type="password" name="confirmPassword" [(ngModel)]="confirmPassword" autocomplete="new-password" minlength="8" required /></label>
+        <label class="field-label"><span>Contraseña temporal <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="newPassword" [(ngModel)]="newPassword" autocomplete="new-password" minlength="8" required /></label>
+        <label class="field-label"><span>Repetir contraseña <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="confirmPassword" [(ngModel)]="confirmPassword" autocomplete="new-password" minlength="8" required /></label>
         @if (actionError()) { <p class="form-error" role="alert">{{ actionError() }}</p> }
         <div class="modal-actions"><button type="button" class="btn btn-outline" (click)="closeReset()">Cancelar</button><button type="submit" class="btn btn-primary">Guardar contraseña</button></div>
       </form>

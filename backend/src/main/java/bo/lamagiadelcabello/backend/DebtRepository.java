@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 class DebtRepository {
 
     private static final String DEBT_COLUMNS = "id, request_key, request_hash, party, phone, kind, "
-        + "total, opened_on, due_on, notes, created_at, updated_at, version";
+        + "total, opened_on, due_on, notes, created_at, updated_at, version, voided_at";
     private static final String PAYMENT_COLUMNS = "id, debt_id, request_key, request_hash, paid_on, "
         + "amount, note, recorded_at, updated_at, voided_at";
 
@@ -60,6 +60,10 @@ class DebtRepository {
             WHERE id = ?
             """, data.party(), data.phone(), data.kind(), data.total(), data.openedOn(),
             data.dueOn(), data.notes(), id);
+    }
+
+    void voidDebt(UUID id) {
+        jdbc.update("UPDATE cash_debt SET voided_at = now(), updated_at = now(), version = version + 1 WHERE id = ?", id);
     }
 
     void touch(UUID id) {
@@ -145,7 +149,8 @@ class DebtRepository {
             row.getString("kind"), row.getBigDecimal("total"),
             row.getObject("opened_on", LocalDate.class), row.getObject("due_on", LocalDate.class),
             row.getString("notes"), row.getTimestamp("created_at").toInstant(),
-            row.getTimestamp("updated_at").toInstant(), row.getLong("version"));
+            row.getTimestamp("updated_at").toInstant(), row.getLong("version"),
+            row.getTimestamp("voided_at") == null ? null : row.getTimestamp("voided_at").toInstant());
     }
 
     private static Payment mapPayment(ResultSet row, int number) throws SQLException {
@@ -159,7 +164,7 @@ class DebtRepository {
 
     record Debt(UUID id, UUID requestKey, String requestHash, String party, String phone,
                 String kind, BigDecimal total, LocalDate openedOn, LocalDate dueOn,
-                String notes, Instant createdAt, Instant updatedAt, long version) {}
+                String notes, Instant createdAt, Instant updatedAt, long version, Instant voidedAt) {}
     record DebtData(String party, String phone, String kind, BigDecimal total,
                     LocalDate openedOn, LocalDate dueOn, String notes) {}
     record Payment(UUID id, UUID debtId, UUID requestKey, String requestHash,

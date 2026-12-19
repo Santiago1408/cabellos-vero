@@ -1,37 +1,27 @@
 <div class="page-header">
   <div>
     <h1>Reportes</h1>
-    <p>Resultados calculados según cada recepción o entrega realizada, incluso en operaciones pendientes.</p>
+
   </div>
-  <span class="period-pill page-period">Últimos 6 meses en los gráficos</span>
+
 </div>
 <div class="reports-grid">
   <section class="card report-overview">
-    <div class="card-heading"><h2>Acumulado de entregas</h2></div>
+    <div class="card-heading"><h2>Resultados acumulados</h2></div>
     <div class="report-primary-metrics">
-      <div><strong>{{ money(revenue()) }}</strong><span>Ingresos</span></div>
-      <div><strong>{{ money(costs()) }}</strong><span>Costo del cabello vendido</span></div>
-      <div><strong>{{ money(profit()) }}</strong><span>Margen bruto</span></div>
+      <div class="report-highlight"><span>Margen bruto</span><strong>{{ money(profit()) }}</strong></div>
+      <div><span>Ingresos por entregas</span><strong>{{ money(revenue()) }}</strong></div>
+      <div><span>Costo del cabello vendido</span><strong>{{ money(costs()) }}</strong></div>
     </div>
     <div class="report-secondary-metrics">
-      <div><strong>{{ money(stockValue()) }}</strong><span>Valor del stock al costo</span></div>
-      <div><strong>{{ store.confirmedSales().length }}</strong><span>Ventas con entregas</span></div>
+      <div><span>Stock al costo</span><strong>{{ money(stockValue()) }}</strong></div>
+      <div><span>Ventas con entregas</span><strong>{{ store.confirmedSales().length }}</strong></div>
     </div>
-    <p class="report-note">El margen bruto resta el costo del cabello; no incluye otros gastos. El saldo inicial usa costos ficticios del prototipo.</p>
+    <p class="report-note">El stock inicial de la demo usa costos ficticios.</p>
   </section>
-  <section class="card category-card">
-    <div class="card-heading"><h2>Calidades más vendidas</h2></div>
-    <div class="table-scroll"><table class="mobile-list-table category-list">
-      <thead><tr><th>Calidad</th><th>Peso vendido</th><th>Participación</th></tr></thead>
-      <tbody>
-        @for (category of topCategories(); track category.name) {
-          <tr><td class="mobile-title">{{ categoryLabel(category.name) }}</td><td class="mobile-value" data-label="Vendido">{{ weight(category.sold) }}</td><td class="mobile-hide">{{ category.percent }}%</td></tr>
-        } @empty { <tr><td colspan="3" class="empty-table">Todavía no hay entregas registradas.</td></tr> }
-      </tbody>
-    </table></div>
-  </section>
+
   <section class="card revenue-chart-card">
-    <div class="card-heading"><h2>Compras, ventas y margen bruto por mes</h2><span class="period-pill">Movimientos realizados</span></div>
+    <div class="card-heading"><h2>Evolución mensual</h2><span class="period-pill">Últimos 6 meses</span></div>
     <div class="line-chart">
       <div class="line-y-axis">@for (label of axisLabels(); track $index) { <span>{{ label }}</span> }</div>
       <div class="line-plot">
@@ -55,14 +45,25 @@
       }</tbody>
     </table></div>
   </section>
+  <section class="card category-card">
+    <div class="card-heading"><h2>Calidades más vendidas</h2></div>
+    <div class="table-scroll"><table class="mobile-list-table category-list">
+      <thead><tr><th>Calidad</th><th>Peso vendido</th><th>Participación</th></tr></thead>
+      <tbody>
+        @for (category of topCategories(); track category.name) {
+          <tr><td class="mobile-title">{{ categoryLabel(category.name) }}</td><td class="mobile-value" data-label="Vendido">{{ weight(category.sold) }}</td><td class="mobile-hide">{{ category.percent }}%</td></tr>
+        } @empty { <tr><td colspan="3" class="empty-table">Sin entregas registradas.</td></tr> }
+      </tbody>
+    </table></div>
+  </section>
   <section class="card table-card best-products">
     <div class="card-heading"><h2>Cabellos más vendidos</h2><a routerLink="/inventario" class="text-link">Ver inventario <app-icon name="arrow" /></a></div>
     <div class="table-scroll"><table class="mobile-list-table">
-      <thead><tr><th>Cabello</th><th>En stock</th><th>Peso vendido</th><th>Ingresos reales</th></tr></thead>
+      <thead><tr><th>Cabello</th><th>En stock</th><th>Peso vendido</th><th>Ingresos</th></tr></thead>
       <tbody>
         @for (product of topProducts(); track product.id) {
           <tr><td class="mobile-title"><a class="table-primary" [routerLink]="['/inventario', product.id]">{{ productName(product.category, product.length) }}</a></td><td class="mobile-meta" data-label="En stock">{{ weight(product.quantity) }}</td><td class="mobile-value" data-label="Vendido">{{ weight(product.soldWeight) }}</td><td class="mobile-hide">{{ money(product.revenue) }}</td></tr>
-        } @empty { <tr><td colspan="4" class="empty-table">Todavía no hay entregas registradas.</td></tr> }
+        } @empty { <tr><td colspan="4" class="empty-table">Sin entregas registradas.</td></tr> }
       </tbody>
     </table></div>
   </section>

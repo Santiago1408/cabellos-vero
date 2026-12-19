@@ -20,6 +20,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
@@ -32,6 +33,9 @@ class ModuleAccessTest {
         @Bean Probe probe() { return new Probe(); }
     }
     @RestController static class Probe {
+        @org.springframework.web.bind.annotation.PutMapping({"/api/purchases/1", "/api/sales/1",
+            "/api/purchases/1/receipts/1", "/api/sales/1/deliveries/1"})
+        String editOperation() { return "ok"; }
         @org.springframework.web.bind.annotation.PostMapping({"/api/employees/1/delete", "/api/employees/1/reset-password", "/api/branch-owners/1/delete", "/api/branch-owners/1/password"})
         String manageAccount() { return "ok"; }
         @GetMapping({"/api/inventory", "/api/inventory/type/50", "/api/reports", "/api/reports/summary", "/api/purchases", "/api/sales"})
@@ -40,6 +44,16 @@ class ModuleAccessTest {
     @Autowired WebApplicationContext context;
     MockMvc mvc;
     @BeforeEach void setup() { mvc = webAppContextSetup(context).apply(springSecurity()).build(); }
+    @Test void onlyAdminsCanEditOperationsEvenUsingTheApiDirectly() throws Exception {
+        for (String path : new String[]{"/api/purchases/1", "/api/sales/1",
+                "/api/purchases/1/receipts/1", "/api/sales/1/deliveries/1"}) {
+            for (String role : new String[]{"EMPLOYEE", "BRANCH_OWNER"})
+                mvc.perform(put(path).with(user("other").roles(role)).with(csrf())).andExpect(status().isForbidden());
+            mvc.perform(put(path).with(csrf())).andExpect(status().isUnauthorized());
+            mvc.perform(put(path).with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
+            mvc.perform(put(path).with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
+        }
+    }
     @Test void onlyAdminsCanDeleteOrResetAccountsAndCsrfIsRequired() throws Exception {
         for(String path:new String[]{"/api/employees/1/delete", "/api/employees/1/reset-password", "/api/branch-owners/1/delete", "/api/branch-owners/1/password"}) {
             for(String role:new String[]{"EMPLOYEE", "BRANCH_OWNER"})

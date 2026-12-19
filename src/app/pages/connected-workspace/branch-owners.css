@@ -1,0 +1,79 @@
+.owner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.owner-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.owner-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.owner-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.owner-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.owner-name h3 { margin: 0 0 3px; font-size: 16px; line-height: 1.3; }
+.owner-name > span, .owner-assignment div > span, .owner-phone > span {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.owner-status {
+  align-self: flex-start;
+  padding: 4px 8px;
+  background: #eee;
+  color: #555;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.owner-status.owner-active { background: #e8f4ec; color: #247344; }
+.owner-assignment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--color-subtle, #f5f5f5);
+}
+.owner-assignment > div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.owner-assignment strong, .owner-phone strong { font-size: 14px; overflow-wrap: anywhere; }
+.owner-branch-color { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+.owner-phone { display: flex; align-items: baseline; gap: 10px; }
+.owner-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 40px;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  margin-top: auto;
+}
+.owner-actions .btn { min-width: 0; padding-inline: 7px; justify-content: center; gap: 5px; }
+.owner-actions app-icon { width: 17px; height: 17px; }
+@media (max-width: 1200px) {
+  .owner-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 44px; }
+  .owner-actions .btn { min-height: 44px; font-size: 13px; }
+}
+@media (max-width: 370px) {
+  .owner-identity { flex-wrap: wrap; }
+  .owner-status { margin-left: 52px; }
+  .owner-actions { grid-template-columns: 1fr 44px; }
+  .owner-actions .btn:first-child { grid-column: 1 / -1; }
+}

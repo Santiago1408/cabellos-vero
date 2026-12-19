@@ -58,6 +58,7 @@ class DebtService {
     BigDecimal paid(UUID debtId) { return debts.paid(debtId); }
 
     String state(Debt debt, BigDecimal paid) {
+        if (debt.voidedAt() != null) return "CANCELED";
         if (debt.total().compareTo(paid) == 0) return "PAID";
         if (debt.dueOn().isBefore(LocalDate.now(BUSINESS_ZONE))) return "OVERDUE";
         return paid.signum() > 0 ? "PARTIAL" : "PENDING";
@@ -96,6 +97,7 @@ class DebtService {
         DebtData data = validateDebt(raw.data());
         return transactions.execute(status -> {
             Debt before = lockedAtVersion(id, version);
+            requireActive(before);
             if (sameDebt(before, data)) {
                 throw problem(HttpStatus.BAD_REQUEST, "No hay cambios en la deuda.");
             }
@@ -126,6 +128,7 @@ class DebtService {
         try {
             return transactions.execute(status -> {
                 Debt debt = locked(id);
+                requireActive(debt);
                 Payment duplicate = debts.paymentByRequestKey(raw.requestKey()).orElse(null);
                 if (duplicate != null) return samePaymentRequest(duplicate, id, hash);
                 requirePaymentDate(data.paidOn(), debt.openedOn());
@@ -152,6 +155,7 @@ class DebtService {
         PaymentData data = validatePayment(raw.data());
         return transactions.execute(status -> {
             Debt debt = lockedAtVersion(id, version);
+            requireActive(debt);
             Payment before = activePayment(id, paymentId);
             requirePaymentDate(data.paidOn(), debt.openedOn());
             if (before.paidOn().equals(data.paidOn())
@@ -175,7 +179,7 @@ class DebtService {
         long version = version(raw.expectedVersion());
         String reason = reason(raw.reason());
         return transactions.execute(status -> {
-            lockedAtVersion(id, version);
+            requireActive(lockedAtVersion(id, version));
             Payment before = activePayment(id, paymentId);
             debts.voidPayment(paymentId);
             debts.touch(id);
@@ -184,6 +188,27 @@ class DebtService {
                 paymentJson(before), paymentJson(after));
             return get(id);
         });
+    }
+
+    Debt voidDebt(UUID id, VoidInput raw, UUID actorId) {
+        if (raw == null) throw problem(HttpStatus.BAD_REQUEST, "Faltan los datos de anulación.");
+        long version = version(raw.expectedVersion());
+        String reason = reason(raw.reason());
+        return transactions.execute(status -> {
+            Debt before = lockedAtVersion(id, version);
+            requireActive(before);
+            if (debts.paid(id).signum() > 0) {
+                throw problem(HttpStatus.CONFLICT, "La deuda tiene abonos vigentes. Corrige o anula primero los abonos registrados por error.");
+            }
+            debts.voidDebt(id);
+            Debt after = get(id);
+            debts.addHistory(id, null, "DEBT_VOIDED", actorId, reason, debtJson(before), debtJson(after));
+            return after;
+        });
+    }
+
+    private static void requireActive(Debt debt) {
+        if (debt.voidedAt() != null) throw problem(HttpStatus.CONFLICT, "Esta deuda está anulada.");
     }
 
     private Debt locked(UUID id) {
@@ -302,6 +327,7 @@ class DebtService {
         value.put("openedOn", debt.openedOn());
         value.put("dueOn", debt.dueOn());
         value.put("notes", debt.notes());
+        value.put("voidedAt", debt.voidedAt());
         return json.writeValueAsString(value);
     }
 

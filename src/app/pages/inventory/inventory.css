@@ -34,13 +34,6 @@
 @media (max-width: 720px) {
   .pending-card .mobile-list-table { min-width: 0; }
   .pending-tabs button { min-height: 44px; font-size: 14px; }
-  .inventory-list td.mobile-value { font-size: 24px; }
-  .inventory-list td.mobile-value[data-label]::before { font-size: 14px; }
-  .inventory-list td.mobile-meta { font-size: 16px; }
-  .inventory-list td.mobile-meta[data-label]::before { font-size: 13px; }
-  .pending-list td.mobile-value { font-size: 24px; line-height: 1.15; }
-  .pending-list td.mobile-value[data-label]::before { font-size: 14px; }
-  .pending-list td.mobile-meta { font-size: 16px; }
   .type-list li { font-size: 15px; min-height: 52px; }
   .type-remove { width: 44px; height: 44px; }
   .type-remove app-icon { width: 21px; height: 21px; }

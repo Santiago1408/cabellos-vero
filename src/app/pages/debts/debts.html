@@ -13,19 +13,19 @@
   <div class="summary-grid four">
     <div class="summary-item">
       <span>Por cobrar</span><strong>{{ money(receivable()) }}</strong
-      ><small>Dinero prestado pendiente</small>
+      >
     </div>
     <div class="summary-item">
       <span>Por pagar</span><strong>{{ money(payable()) }}</strong
-      ><small>Préstamos recibidos pendientes</small>
+      >
     </div>
     <div class="summary-item">
       <span>Vencidas</span><strong>{{ overdueCount() }}</strong
-      ><small>Requieren atención</small>
+      >
     </div>
     <div class="summary-item">
       <span>Pagadas</span><strong>{{ paidCount() }}</strong
-      ><small>Cuentas cerradas</small>
+      >
     </div>
   </div>
 </section>
@@ -72,7 +72,7 @@
     </select>
   </label>
   <div class="table-scroll">
-    <table class="operation-list mobile-list-table mobile-card-list">
+    <table class="operation-list mobile-list-table mobile-card-list record-list">
       <thead>
         <tr>
           <th [attr.aria-sort]="sortAria('party')"><button type="button" class="sort-heading" (click)="sortBy('party')">Persona o empresa <span aria-hidden="true">{{ sortIndicator('party') }}</span></button></th>
@@ -191,22 +191,7 @@
                       <div><button type="button" class="btn btn-outline" (click)="voidPromptId.set(null)">Cancelar</button><button type="button" class="btn btn-delete" (click)="voidPayment(debt.id,payment.id)">Sí, anular</button></div>
                     </div>
                   }
-                  @if (payment.changes?.length) {
-                    <details class="payment-change-log">
-                      <summary>Historial de cambios ({{ payment.changes?.length }})</summary>
-                      <ol>
-                        @for (change of payment.changes ?? []; track $index) {
-                          <li>
-                            <div class="payment-change-heading"><strong>{{ change.reason }}</strong><time [attr.datetime]="change.at">{{ modifiedLabel(change.at) }}</time></div>
-                            <div class="payment-change-values">
-                              <p><b>Antes</b><span>{{ dateLabel(change.before.date) }} · {{ money(change.before.amount) }} · {{ change.before.voided ? 'Anulado' : 'Vigente' }}</span>@if (change.before.note) { <small>{{ change.before.note }}</small> }</p>
-                              <p><b>Después</b><span>{{ dateLabel(change.after.date) }} · {{ money(change.after.amount) }} · {{ change.after.voided ? 'Anulado' : 'Vigente' }}</span>@if (change.after.note) { <small>{{ change.after.note }}</small> }</p>
-                            </div>
-                          </li>
-                        }
-                      </ol>
-                    </details>
-                  }
+
                 </li>
               }
             </ol>
@@ -219,27 +204,7 @@
             @if (balance(debt) > 0) { <button type="button" class="btn btn-primary" (click)="openPayment(debt,true)"><app-icon name="payment" /> Registrar pago</button> }
           </div>
         }
-        @if (debtChangeHistory().length) {
-          <details class="debt-change-log">
-            <summary>Historial de cambios de la deuda ({{ debtChangeHistory().length }})</summary>
-            <ol>
-              @for (change of debtChangeHistory(); track change.at + $index) {
-                <li>
-                  <time [attr.datetime]="change.at">{{ modifiedLabel(change.at) }}</time>
-                  <div class="debt-change-rows">
-                    @for (row of debtChangeRows(change); track row.label) {
-                      <div class="debt-change-row">
-                        <strong>{{ row.label }}</strong>
-                        <span><small>Antes</small>{{ row.before }}</span>
-                        <span><small>Después</small>{{ row.after }}</span>
-                      </div>
-                    }
-                  </div>
-                </li>
-              }
-            </ol>
-          </details>
-        }
+
       </div>
     </section>
   </div>
@@ -266,26 +231,26 @@
       <form class="modal-form" (ngSubmit)="save()">
         <div class="form-grid">
           <label class="field-label"
-            >Tipo de deuda<select class="field-input" name="kind" [(ngModel)]="draft.kind">
+            ><span>Tipo de deuda <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" name="kind" [(ngModel)]="draft.kind">
               <option>Por cobrar</option>
               <option>Por pagar</option>
             </select></label
           ><label class="field-label"
-            >Persona o empresa<input
+            ><span>Persona o empresa <span class="required-mark" aria-hidden="true">*</span></span><input
               class="field-input"
               name="party"
               [(ngModel)]="draft.party"
               required
               placeholder="Ej. Ana Quispe" /></label
           ><label class="field-label"
-            >Teléfono<input
+            ><span>Teléfono <span class="required-mark" aria-hidden="true">*</span></span><input
               class="field-input"
               name="phone"
               [(ngModel)]="draft.phone"
               required
               placeholder="Ej. 70123456" /></label
           ><label class="field-label"
-            >Monto original (Bs.)<input
+            ><span>Monto original (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input
               class="field-input"
               type="number"
               min="0.01"
@@ -294,14 +259,14 @@
               [(ngModel)]="draft.total"
               required /></label
           ><label class="field-label"
-            >Fecha de registro<input
+            ><span>Fecha de registro <span class="required-mark" aria-hidden="true">*</span></span><input
               class="field-input"
               type="date"
               name="date"
               [(ngModel)]="draft.date"
               required /></label
           ><label class="field-label"
-            >Fecha de vencimiento<input
+            ><span>Fecha de vencimiento <span class="required-mark" aria-hidden="true">*</span></span><input
               class="field-input"
               type="date"
               name="dueDate"
@@ -355,7 +320,7 @@
           ><br />{{ editingPaymentId() ? 'Saldo actual' : 'Saldo pendiente' }}: {{ money(balance(d)) }}
         </p>
         <label class="field-label"
-          >Monto del pago (Bs.)<input
+          ><span>Monto del pago (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input
             class="field-input"
             type="number"
             min="0.01"
@@ -365,7 +330,7 @@
             [(ngModel)]="paymentAmount"
             required
         /></label>
-        <label class="field-label">Fecha del pago<input class="field-input" type="date" name="paymentDate" [min]="d.date" [max]="today" [(ngModel)]="paymentDate" required /></label>
+        <label class="field-label"><span>Fecha del pago <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" name="paymentDate" [min]="d.date" [max]="today" [(ngModel)]="paymentDate" required /></label>
         <label class="field-label">Nota (opcional)<textarea class="field-input field-textarea" name="paymentNote" [(ngModel)]="paymentNote" placeholder="Ej. Abono en efectivo"></textarea></label>
         @if (paymentError()) {
           <p class="form-error">{{ paymentError() }}</p>

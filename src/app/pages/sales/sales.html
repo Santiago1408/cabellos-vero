@@ -27,7 +27,7 @@
     </select>
   </label>
   <div class="table-scroll">
-    <table class="operation-list mobile-list-table mobile-card-list">
+    <table class="operation-list mobile-list-table mobile-card-list record-list">
       <thead><tr>
         <th [attr.aria-sort]="sortAria('customer')"><button type="button" class="sort-heading" (click)="sortBy('customer')">Cliente <span aria-hidden="true">{{ sortIndicator('customer') }}</span></button></th>
         <th [attr.aria-sort]="sortAria('value')"><button type="button" class="sort-heading" (click)="sortBy('value')">Valor de venta <span aria-hidden="true">{{ sortIndicator('value') }}</span></button></th>
@@ -67,44 +67,41 @@
       </div>
       <form class="modal-form" (ngSubmit)="save()" novalidate>
         <div class="form-grid">
-          <label class="field-label">Cliente
-            <input class="field-input" name="customer" [(ngModel)]="draft.customer" placeholder="Nombre del cliente" />
+          <label class="field-label"><span>Cliente <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="customer" [(ngModel)]="draft.customer" placeholder="Nombre del cliente" />
           </label>
-          <label class="field-label">Fecha de venta o reserva<input class="field-input" type="date" name="date" [(ngModel)]="draft.date" /></label>
-          <label class="field-label">Estado
-            <select class="field-input" name="status" [(ngModel)]="draft.status" [disabled]="!!editingId()"><option value="Confirmado">Confirmado · cabello entregado</option><option value="Pendiente">Pendiente · reserva</option></select>
+          <label class="field-label"><span>Fecha de venta o reserva <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" name="date" [(ngModel)]="draft.date" /></label>
+          <label class="field-label"><span>Estado <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" name="status" [(ngModel)]="draft.status" [disabled]="!!editingId()"><option value="Confirmado">Confirmado · cabello entregado</option><option value="Pendiente">Pendiente · reserva</option></select>
           </label>
           @if (draft.status === 'Confirmado' && !editingHasDeliveries()) {
-            <label class="field-label">Fecha de entrega<input class="field-input" type="date" name="effectiveDate" [(ngModel)]="draft.effectiveDate" /></label>
-            <label class="field-label">Hora real de entrega<input class="field-input" type="time" name="effectiveTime" [(ngModel)]="draft.effectiveTime" /></label>
+            <label class="field-label"><span>Fecha de entrega <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" name="effectiveDate" [(ngModel)]="draft.effectiveDate" /></label>
+            <label class="field-label"><span>Hora real de entrega <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="time" name="effectiveTime" [(ngModel)]="draft.effectiveTime" /></label>
           }
         </div>
-        <div class="line-heading"><h3>Cabellos de la venta</h3><button type="button" class="btn btn-outline" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()" (click)="addLine()"><app-icon name="plus" /> Agregar cabello</button></div>
+        <div class="line-heading"><h3>Cabellos de la venta</h3></div>
         @if (editingId() && draft.status === 'Confirmado' && editingHasDeliveries()) { <p class="movement-edit-note">El peso entregado se corrige desde el historial de entregas en el detalle.</p> }
         @for (line of lines; track line; let i = $index) {
           <div class="operation-line">
             <div class="line-title"><strong>Cabello {{ i + 1 }}</strong>@if (lines.length > 1 && !(editingId() && draft.status === 'Confirmado' && editingHasDeliveries())) { <button type="button" class="line-remove" [attr.aria-label]="'Quitar cabello ' + (i + 1)" title="Quitar cabello" (click)="removeLine(i)"><app-icon name="trash" /></button> }</div>
             <div class="form-grid">
-              <label class="field-label">Calidad
-                <select class="field-input" [name]="'category-' + i" [(ngModel)]="line.category" (ngModelChange)="selectCategory(line)" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()">
+              <label class="field-label"><span>Calidad <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" [name]="'category-' + i" [(ngModel)]="line.category" (ngModelChange)="selectCategory(line)" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()">
                   <option value="">Seleccionar calidad</option>
                   @for (category of categories(); track category) { <option [value]="category">{{ categoryLabel(category) }}</option> }
                 </select>
               </label>
-              <label class="field-label">Longitud
-                <select class="field-input" [name]="'length-' + i" [(ngModel)]="line.length" (ngModelChange)="selectLength(line)" [disabled]="!line.category || (!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries())">
+              <label class="field-label"><span>Longitud <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" [name]="'length-' + i" [(ngModel)]="line.length" (ngModelChange)="selectLength(line)" [disabled]="!line.category || (!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries())">
                   <option value="">Seleccionar longitud</option>
                   @for (length of lengthsFor(line.category); track length) { <option [ngValue]="length">{{ length }} cm</option> }
                 </select>
               </label>
-              <label class="field-label">Peso (g)<input class="field-input" type="number" min="0.01" step="0.01" [name]="'quantity-' + i" [(ngModel)]="line.quantity" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()" /></label>
-              <label class="field-label">Precio de venta (Bs./g)<input class="field-input" type="number" min="0.01" step="0.01" [name]="'price-' + i" [(ngModel)]="line.unitPrice" /></label>
+              <label class="field-label"><span>Peso (g) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="number" min="0.01" step="0.01" [name]="'quantity-' + i" [(ngModel)]="line.quantity" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()" /></label>
+              <label class="field-label"><span>Precio de venta (Bs./g) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="number" min="0.01" step="0.01" [name]="'price-' + i" [(ngModel)]="line.unitPrice" /></label>
             </div>
             <span class="line-subtotal">Importe: {{ money(lineValue(line.quantity, line.unitPrice)) }}</span>
           </div>
         }
+        <button type="button" class="btn btn-outline purchase-add-line" [disabled]="!!editingId() && draft.status === 'Confirmado' && editingHasDeliveries()" (click)="addLine()"><app-icon name="plus" /> Agregar cabello</button>
         <div class="operation-total"><span>Total de la venta</span><strong>{{ money(draftValue) }}</strong></div>
-        @if (editingId()) { <label class="field-label">Motivo de la edición (obligatorio)<input class="field-input" name="editReason" [(ngModel)]="editReason" maxlength="300" required /></label> }
+        @if (editingId()) { <label class="field-label"><span>Motivo de la edición <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="editReason" [(ngModel)]="editReason" maxlength="300" required /></label> }
         @if (pendingPrompt()) {
           <div class="pending-question">
             <strong>¿Usar cabello de compras pendientes?</strong>
@@ -132,7 +129,7 @@
       </div>
       <div class="detail-content">
         <div class="detail-meta"><span>Cliente: <strong>{{ sale.customer }}</strong></span><span>Venta o reserva: <strong>{{ dateLabel(sale.date) }}</strong></span>@if (sale.status === 'Confirmado') { <span>Entrega: <strong>{{ dateLabel(sale.effectiveDate ?? sale.date) }}</strong></span> }<span class="status" [class.status-good]="sale.status === 'Confirmado'" [class.status-cancelled]="sale.status === 'Anulada'">{{ sale.status }}</span></div>
-        @if (sale.modifiedAt) { <p class="modified-note">Última modificación: {{ modifiedLabel(sale.modifiedAt) }}</p> }
+
         @if (sale.cancelledAt) { <p class="modified-note">Anulada: {{ modifiedLabel(sale.cancelledAt) }}</p> }
         <div class="table-scroll">
           <table class="mobile-detail-table"><thead><tr><th>Calidad</th><th>Longitud</th><th>Peso</th><th>Entregado</th><th>{{ sale.status === 'Anulada' ? 'Anulado' : 'Pendiente' }}</th><th>Precio Bs./g</th><th>Importe</th></tr></thead>
@@ -149,18 +146,16 @@
               <div class="movement-entry" [class.movement-voided]="event.voidedAt"><div class="movement-date"><strong>{{ event.voidedAt ? 'Fecha original' : 'Fecha real' }}: {{ modifiedLabel(event.at) }}</strong>@if (event.recordedAt) { <small>Registrado: {{ modifiedLabel(event.recordedAt) }}</small> }@if (event.voidedAt) { <small>Anulado: {{ modifiedLabel(event.voidedAt) }}</small> }</div><span>{{ event.voidedAt ? 'Movimiento anulado' : weight(eventWeight(event)) + ' · ' + money(eventValue(sale, event)) }}</span>
                 @if (store.role() === 'admin' && !event.voidedAt) { <button type="button" class="row-edit-button" aria-label="Corregir entrega" (click)="editDelivery(event, sale)"><app-icon name="edit" /></button> }
               </div>
-              @if (event.changes?.length) { <details class="payment-history"><summary>Correcciones de esta entrega ({{ event.changes?.length }})</summary>
-                @for (change of event.changes ?? []; track change.at) { <p><strong>{{ modifiedLabel(change.at) }} · {{ change.reason }}</strong><br />Antes: {{ modifiedLabel(change.before.at) }} · {{ fulfillmentSummary(sale, change.before.items) }}<br />Después: {{ modifiedLabel(change.after.at) }} · {{ fulfillmentSummary(sale, change.after.items) }}</p> }
-              </details> }
+
             }
           </div>
         }
         @if (correctionEventId) { <div class="fulfillment-form"><strong>Corregir entrega</strong>
-          <div class="form-grid"><label class="field-label">Fecha real<input class="field-input" type="date" [(ngModel)]="correctionDate" /></label>
-            <label class="field-label">Hora real<input class="field-input" type="time" [(ngModel)]="correctionTime" /></label></div>
+          <div class="form-grid"><label class="field-label"><span>Fecha real <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" [(ngModel)]="correctionDate" /></label>
+            <label class="field-label"><span>Hora real <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="time" [(ngModel)]="correctionTime" /></label></div>
           @for (item of sale.items; track item.productId) { <label class="field-label">{{ categoryLabel(item.category) }} · {{ item.length }} cm
             <input class="field-input" type="number" min="0" step="0.01" [max]="item.quantity" [(ngModel)]="correctionQuantities[item.productId]" /></label> }
-          <label class="field-label">Motivo de la corrección<input class="field-input" [(ngModel)]="correctionReason" maxlength="300" /></label>
+          <label class="field-label"><span>Motivo de la corrección <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" [(ngModel)]="correctionReason" maxlength="300" /></label>
           @if (correctionError()) { <p class="form-error">{{ correctionError() }}</p> }
           <div class="modal-actions"><button type="button" class="btn btn-outline" (click)="correctionEventId = null">Cancelar</button><button type="button" class="btn btn-delete" (click)="voidDelivery(sale.id)">Anular movimiento</button><button type="button" class="btn btn-primary" (click)="saveDeliveryCorrection(sale.id)">Guardar corrección</button></div>
         </div> }
@@ -171,18 +166,16 @@
             <div class="payment-entry" [class.payment-voided]="payment.voidedAt"><div><strong>{{ money(payment.amount) }}@if (payment.voidedAt) { · Anulado }</strong><span>{{ dateLabel(payment.date) }} · {{ payment.method }}@if (payment.reference) { · {{ payment.reference }} }</span></div>
               @if (store.role() === 'admin' && !payment.voidedAt) { <button type="button" class="row-edit-button" [attr.aria-label]="'Corregir cobro ' + money(payment.amount)" (click)="editPayment(payment)"><app-icon name="edit" /></button> }
             </div>
-            @if (payment.changes?.length) { <details class="payment-history"><summary>Correcciones del cobro ({{ payment.changes?.length }})</summary>
-              @for (change of payment.changes ?? []; track change.at) { <p><strong>{{ modifiedLabel(change.at) }} · {{ change.reason }}</strong><br />Antes: {{ dateLabel(change.before.date) }} · {{ money(change.before.amount) }} · {{ change.before.method }} · {{ change.before.reference || 'Sin referencia' }} · {{ change.before.voided ? 'Anulado' : 'Vigente' }}<br />Después: {{ dateLabel(change.after.date) }} · {{ money(change.after.amount) }} · {{ change.after.method }} · {{ change.after.reference || 'Sin referencia' }} · {{ change.after.voided ? 'Anulado' : 'Vigente' }}</p> }
-            </details> }
+
           }
           @if (store.role() === 'admin' && (operationBalance(sale) > 0 || paymentEditingId)) {
             <div class="payment-form"><strong>{{ paymentEditingId ? 'Corregir cobro' : 'Registrar cobro' }}</strong>
-              <div class="form-grid"><label class="field-label">Fecha<input class="field-input" type="date" [(ngModel)]="paymentDraft.date" /></label>
-                <label class="field-label">Importe (Bs.)<input class="field-input" type="number" min="0.01" step="0.01" [(ngModel)]="paymentDraft.amount" /></label>
-                <label class="field-label">Método<select class="field-input" [(ngModel)]="paymentDraft.method"><option>Efectivo</option><option>QR</option><option>Transferencia</option><option>Otro</option></select></label>
+              <div class="form-grid"><label class="field-label"><span>Fecha <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" [(ngModel)]="paymentDraft.date" /></label>
+                <label class="field-label"><span>Importe (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="number" min="0.01" step="0.01" [(ngModel)]="paymentDraft.amount" /></label>
+                <label class="field-label"><span>Método <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" [(ngModel)]="paymentDraft.method"><option>Efectivo</option><option>QR</option><option>Transferencia</option><option>Otro</option></select></label>
                 <label class="field-label">Referencia opcional<input class="field-input" [(ngModel)]="paymentDraft.reference" /></label>
               </div>
-              @if (paymentEditingId) { <label class="field-label">Motivo de la corrección o anulación<input class="field-input" [(ngModel)]="paymentReason" maxlength="300" /></label> }
+              @if (paymentEditingId) { <label class="field-label"><span>Motivo de la corrección o anulación <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" [(ngModel)]="paymentReason" maxlength="300" /></label> }
               <div class="modal-actions">@if (paymentEditingId) { <button type="button" class="btn btn-outline" (click)="resetPayment()">Cancelar corrección</button> }
                 @if (paymentEditingId) { <button type="button" class="btn btn-delete" (click)="voidPayment(sale.id)">Anular cobro</button> }
                 <button type="button" class="btn btn-primary" (click)="savePayment(sale.id)">{{ paymentEditingId ? 'Guardar corrección' : 'Registrar cobro' }}</button></div>
@@ -194,8 +187,8 @@
         }
         @if (detailError()) { <p class="form-error">{{ detailError() }}</p> }
         @if (sale.status === 'Pendiente' && store.role() === 'admin') {
-          <div class="form-grid"><label class="field-label">Fecha real de entrega<input class="field-input" type="date" [(ngModel)]="confirmationDate" /></label>
-            <label class="field-label">Hora real<input class="field-input" type="time" [(ngModel)]="confirmationTime" /></label></div>
+          <div class="form-grid"><label class="field-label"><span>Fecha real de entrega <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="date" [(ngModel)]="confirmationDate" /></label>
+            <label class="field-label"><span>Hora real <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="time" [(ngModel)]="confirmationTime" /></label></div>
           <div class="fulfillment-form"><strong>Registrar cantidades entregadas</strong>
             @for (item of sale.items; track item.productId) {
               @if (remainingQuantity(sale, item.productId) > 0) {
@@ -210,7 +203,6 @@
           <div class="modal-actions"><button type="button" class="btn btn-delete" (click)="cancelPrompt() ? cancel(sale.id) : cancelPrompt.set(true)">{{ cancelPrompt() ? 'Sí, anular saldo pendiente' : 'Anular saldo pendiente' }}</button><button type="button" class="btn btn-primary" (click)="confirm(sale.id)">Registrar entrega</button></div>
         }
         @if (sale.changeHistory?.length) {
-          <app-operation-history [changes]="sale.changeHistory ?? []" partyLabel="Cliente" effectiveDateLabel="Entrega" />
         }
       </div>
     </section>

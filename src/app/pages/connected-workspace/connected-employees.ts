@@ -1,4 +1,4 @@
-import { DatePipe, JsonPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +12,7 @@ const empty = (): Draft => ({ username: '', fullName: '', ci: '', birthDate: '',
 
 @Component({
   selector: 'app-connected-employees', standalone: true,
-  imports: [FormsModule, DatePipe, JsonPipe, Icon],
+  imports: [FormsModule, DatePipe, Icon],
   templateUrl: './connected-employees.html',
   styleUrls: ['./connected-employees.css', '../employees/employees.css', '../../shared/operation.css'],
 })

@@ -70,6 +70,21 @@ sudo docker compose --env-file .env.test -f compose.test.yaml down
 
 Esta base permite practicar los flujos sin afectar la base de desarrollo. Empieza vacía; el administrador puede cargar el stock físico anterior al sistema desde **Inventario → Ver o corregir inventario inicial**. El procedimiento está en [stock-inicial.md](../docs/stock-inicial.md).
 
+## Reiniciar la demo local sin operaciones
+
+Desde una terminal de esta computadora, en la raíz del repositorio:
+
+```bash
+bash scripts/reiniciar_demo_local.sh
+npm run start:test
+```
+
+Abrir `http://127.0.0.1:4201/sistema`. Si Docker requiere privilegios, el primer comando pide la contraseña local de `sudo`. No es la contraseña del administrador de la aplicación.
+
+El reinicio utiliza exclusivamente el socket Docker local, el proyecto `cabello_test`, `backend/compose.test.yaml` y la base `cabello_test`. Construye la API actual, detiene su servicio, guarda un respaldo PostgreSQL con su configuración en `respaldos/demo-local-*`, valida que el archivo se puede leer y aplica las migraciones. Después limpia en una transacción las operaciones, existencias, proveedores, sucursales, cuentas del personal, sesiones e historiales anteriores.
+
+Conserva el administrador y su contraseña, los catálogos y el color. Si no había administrador, permite crearlo de forma interactiva. Reinicia la API en `127.0.0.1:8081` y muestra la comprobación de las cantidades en cero. La limpieza rechaza cualquier nombre de base diferente de `cabello_test`. El entorno de desarrollo de los puertos 4200/8080 y el VPS permanecen independientes.
+
 ## Crear el primer administrador
 
 Con la base de datos en marcha, reconstruye la API después de incorporar el código de cuentas:
@@ -145,7 +160,7 @@ Solo `name` y `phone` son obligatorios. `city`, `address` y `mapsUrl` pueden env
 
 ## Compras: registro, edición y recepciones
 
-`GET /api/purchases` y `GET /api/purchases/{id}` permiten consultar compras con una sesión de administrador o empleado. La lista muestra proveedor, fecha, estado, pesos, importes, total pagado y saldo; el detalle añade líneas, progreso recibido, recepciones con fecha/hora real y de registro, pagos e historial. Las escrituras requieren administrador y token CSRF.
+`GET /api/purchases` y `GET /api/purchases/{id}` permiten consultar compras con una sesión de administrador o empleado. La lista muestra proveedor, fecha, estado de recepción, pesos e importes; el detalle añade líneas, progreso recibido, recepciones con fecha/hora real y de registro e historial. Cada compra registra su valor total, sin pagos separados ni saldo financiero. Las escrituras requieren administrador y token CSRF.
 
 | Método y ruta | Uso |
 | --- | --- |
@@ -155,9 +170,6 @@ Solo `name` y `phone` son obligatorios. `city`, `address` y `mapsUrl` pueden env
 | `PUT /api/purchases/{id}/receipts/{receiptId}` | Corrige fecha/hora real y pesos de una recepción, con motivo e historial. |
 | `POST /api/purchases/{id}/receipts/{receiptId}/void` | Anula una recepción errónea sin borrar su rastro. |
 | `POST /api/purchases/{id}/cancel` | Anula solo el saldo pendiente, con `{"reason":"..."}`; conserva las recepciones y lotes existentes. |
-| `POST /api/purchases/{id}/payments` | Registra un pago o anticipo. |
-| `PUT /api/purchases/{id}/payments/{paymentId}` | Corrige un pago con motivo e historial. |
-| `POST /api/purchases/{id}/payments/{paymentId}/void` | Anula un pago sin borrarlo. |
 
 Ejemplo de creación pendiente (UUID reales para `requestKey` y `supplierId`, y códigos del catálogo):
 
@@ -176,13 +188,11 @@ Ejemplo de creación pendiente (UUID reales para `requestKey` y `supplierId`, y 
 
 Para crearla ya confirmada, usa `receiveNow: true` y añade `effectiveAt` con fecha, hora y zona reales, por ejemplo `2026-10-14T16:30:00-04:00`. Para una recepción posterior, envía `requestKey`, `effectiveAt` y `items: [{"lineId":"UUID de la línea","weight":"125.00"}]`. La operación sigue `PENDING` hasta completar todas las líneas; entonces pasa a `CONFIRMED`. Cada línea conserva su precio por gramo y calcula el importe como peso × precio con redondeo `HALF_UP` a dos decimales. Se rechazan pesos y precios con más de dos decimales y recepciones que exceden el pendiente. Repetir una solicitud con la misma clave y el mismo contenido devuelve la compra existente; reutilizar la clave con otros datos responde `409`.
 
-Para editar, lee primero el detalle y envía en `PUT` la `summary.version` como `expectedVersion`, junto con `supplierId`, `operationDate`, todas las `lines` que permanecerán y un `reason` de 1 a 500 caracteres. Cada línea existente lleva su `id`; una línea nueva no lo lleva. Omitir una línea sin recepciones la elimina. La respuesta incluye la versión nueva y el historial con los valores anteriores y nuevos. Si otra acción cambió la compra entre la lectura y la edición, se responde `409` y hay que recargar el detalle. No se puede reducir un peso por debajo de lo recibido, quitar o cambiar el tipo de una línea ya recibida, ni cambiar los pesos de una compra confirmada. Al cambiar el precio de una línea recibida se actualiza el costo de sus lotes; cuando se incorporen ventas, esa operación deberá recalcular los márgenes históricos afectados.
+Para editar, lee primero el detalle y envía en `PUT` la `summary.version` como `expectedVersion`, junto con `supplierId`, `operationDate`, todas las `lines` que permanecerán y un `reason` de 1 a 500 caracteres. Cada línea existente lleva su `id`; una línea nueva no lo lleva. También se permiten cambios de categoría, longitud, cantidad y precio, agregar cabellos y quitar líneas ya recibidas o completadas. En líneas completamente recibidas se actualiza el peso físico al nuevo peso; en líneas parciales se conserva lo recibido, limitado al nuevo total. Las líneas nuevas de una compra completada se reciben en su última recepción activa; las de una compra pendiente quedan por recibir. Al reducir se ajustan primero los movimientos más recientes. Se mantienen las fechas y horas reales y de registro de los movimientos conservados; las fechas reales se corrigen desde la recepción. Si otra acción cambió la versión, se responde `409`.
 
 Para corregir una recepción, envía `expectedVersion`, `effectiveAt`, `reason` y `items` con **todas las mismas líneas originales** y sus pesos corregidos. No se cambian las líneas que componen esa recepción; cada peso debe seguir siendo positivo y el total recibido de cada línea no puede superar lo acordado. El momento de registro (`recordedAt`) permanece intacto. La corrección actualiza el lote físico y puede devolver una compra confirmada a pendiente o completar una pendiente. Para anularla, envía `{"expectedVersion": 2, "reason": "Recepción duplicada"}` al endpoint `/void`; el movimiento y sus lotes quedan marcados como anulados, se excluyen del stock efectivo y permanecen en el historial. Si ya hubo entregas de ventas, el sistema recalcula qué lotes las abastecieron según su fecha real. Si la corrección o anulación deja una entrega sin stock físico en ese momento, rechaza el cambio completo con `409`. El costo vigente del lote puede consultarse desde cada entrega para calcular nuevamente los márgenes históricos.
 
-Para registrar un pago, envía `requestKey` (UUID único), `paymentDate` (`AAAA-MM-DD`), `amount`, `method` (`CASH`, `QR`, `TRANSFER` u `OTHER`) y `reference` opcional. La fecha no puede ser futura en Bolivia y el importe debe ser positivo, con dos decimales como máximo. La suma de pagos activos no puede superar el total acordado; en una compra anulada no puede superar el valor recibido. La clave de solicitud evita duplicados por reintentos. El detalle conserva también los pagos anulados con `voidedAt`, pero no los suma. Para corregir, envía todos los datos del pago más `expectedVersion` y `reason`; para anular, solo `expectedVersion` y `reason`. Ambas acciones guardan valores anteriores y nuevos. La edición del importe de la compra, la corrección de recepciones y la anulación del saldo pendiente se rechazan si dejarían el total exigible por debajo de los pagos activos.
-
-El estado `CANCELED` deja el importe exigible en el valor efectivamente recibido. Las recepciones ya realizadas permanecen como lotes. Los reportes y la integración del frontend se incorporarán en las siguientes etapas. No uses estos endpoints para operaciones reales hasta completar esas etapas y conectar el frontend.
+La anulación cancela únicamente el cabello pendiente. Las recepciones ya realizadas permanecen como lotes. Los importes representan el valor de la operación, sin certificar si hubo una entrega de dinero.
 
 ## Ventas: reservas y entregas parciales
 
@@ -192,9 +202,6 @@ El estado `CANCELED` deja el importe exigible en el valor efectivamente recibido
 | --- | --- |
 | `PUT /api/sales/{id}/deliveries/{deliveryId}` | Corrige fecha/hora real y pesos de una entrega, con motivo e historial. |
 | `POST /api/sales/{id}/deliveries/{deliveryId}/void` | Anula una entrega errónea si el inventario sigue siendo coherente. |
-| `POST /api/sales/{id}/payments` | Registra un cobro o anticipo. |
-| `PUT /api/sales/{id}/payments/{paymentId}` | Corrige un cobro con motivo e historial. |
-| `POST /api/sales/{id}/payments/{paymentId}/void` | Anula un cobro conservando su historial. |
 
 Ejemplo de reserva:
 
@@ -228,15 +235,13 @@ Para registrar una entrega, envía un UUID único en `requestKey`, la fecha y ho
 
 La entrega descuenta solo `weight` del stock. Su ingreso es `finalWeight × pricePerGram`; cada entrega parcial lleva sus dos pesos y no puede dejar menos peso final pendiente que cabello pendiente. La entrega no puede exceder lo pendiente ni el stock físico. Además, el stock debe haber existido en la fecha real indicada. El detalle muestra cuánto se entregó, cuánto falta, cuándo se entregó y registró cada movimiento, y de cuáles lotes salió el cabello. La venta pasa a `CONFIRMED` solo cuando se entregan todas las líneas. El mismo `requestKey` evita registrar dos veces un reintento.
 
-Para corregir una entrega, envía `expectedVersion`, `effectiveAt`, `reason` y `items` con **todas las mismas líneas originales** y sus pesos corregidos. Cada peso debe seguir siendo positivo; ninguna línea puede superar la cantidad acordada. Para anularla, envía `{"expectedVersion": 2, "reason": "Entrega duplicada"}` al endpoint `/void`. La hora de registro original se conserva. Ambos cambios recalculan los lotes consumidos por todas las entregas afectadas según sus fechas reales y vuelven a comprobar reservas y cobros. Si alguna entrega histórica queda sin stock, se rechaza todo con `409`. La corrección puede devolver una venta confirmada a pendiente o completar una pendiente; el detalle conserva el movimiento anulado y sus valores anteriores.
+Para corregir una entrega, envía `expectedVersion`, `effectiveAt`, `reason` y `items` con **todas las mismas líneas originales** y sus pesos corregidos. Cada peso debe seguir siendo positivo; ninguna línea puede superar la cantidad acordada. Para anularla, envía `{"expectedVersion": 2, "reason": "Entrega duplicada"}` al endpoint `/void`. La hora de registro original se conserva. Ambos cambios recalculan los lotes consumidos por todas las entregas afectadas según sus fechas reales y vuelven a comprobar las reservas. Si alguna entrega histórica queda sin stock, se rechaza todo con `409`. La corrección puede devolver una venta confirmada a pendiente o completar una pendiente; el detalle conserva el movimiento anulado y sus valores anteriores.
 
-Para editar una venta, envía la `summary.version` como `expectedVersion`, los datos completos, todas las líneas que permanecerán y `reason` de 1 a 500 caracteres. Las líneas existentes llevan su `id`; las nuevas no. En una venta pendiente se puede quitar una línea sin entregas omitiéndola. Una línea ya entregada conserva su tipo y un peso acordado al menos igual al entregado. En una venta confirmada solo se pueden corregir cliente, fecha de operación y precios; no se cambian tipos ni cantidades entregadas. Se vuelve a comprobar la disponibilidad restante de las ventas pendientes antes de guardar y se responde `409` si otra acción cambió la versión. La anulación libera solo el saldo pendiente; el cabello ya entregado y su historial permanecen. Una edición o anulación se rechaza si deja el importe exigible por debajo de los cobros activos.
-
-Para registrar un cobro, envía `requestKey` (UUID único), `paymentDate` (`AAAA-MM-DD`), `amount`, `method` (`CASH`, `QR`, `TRANSFER` u `OTHER`) y `reference` opcional. La fecha no puede ser futura en Bolivia y el importe tiene dos decimales como máximo. Se admiten anticipos hasta el total acordado; en una venta anulada, el límite es el valor entregado. Para corregir el cobro, envía sus datos nuevos más `expectedVersion` y `reason`; para anularlo, solo `expectedVersion` y `reason`. El historial conserva los valores anteriores y nuevos, y un cobro anulado deja de sumarse. La lista y el detalle incluyen `agreedTotal`, `deliveredValue`, `payableTotal`, `paidTotal` y `balance`.
+Para editar una venta, envía la `summary.version` como `expectedVersion`, los datos completos, todas las líneas que permanecerán y `reason` de 1 a 500 caracteres. Las líneas existentes llevan su `id`; las nuevas no. Se pueden corregir cliente, fecha de operación, categoría, longitud, pesos de cabello y con ligas, precios, agregar líneas y quitar líneas incluso en ventas completadas. Las líneas entregadas por completo se ajustan al nuevo total; en las parciales se conserva la entrega hasta donde permita el nuevo acuerdo. Los gramos con ligas se ajustan junto al cabello sin dejar pesos imposibles. Las líneas nuevas de una venta completada usan su última entrega activa; las de una reserva quedan pendientes. Una edición mantiene las fechas reales originales; para corregirlas se utiliza el detalle de la entrega. La anulación libera solo el cabello pendiente. La lista y el detalle muestran `agreedTotal` y `deliveredValue`, sin pagos, cobros ni saldos financieros.
 
 ## Inventario
 
-Estas rutas son de solo lectura y están disponibles para administrador y empleados con sesión válida:
+Estas rutas son de solo lectura y requieren una sesión de administrador:
 
 | Método y ruta | Uso |
 | --- | --- |
@@ -261,7 +266,7 @@ El detalle de apertura devuelve `header.version`, lotes con peso inicial y resta
 
 ## Reportes
 
-`GET /api/reports/overview`, `GET /api/reports/results`, `GET /api/reports/top-products` y `GET /api/reports/top-categories` son consultas disponibles para administrador y empleados. No incluyen deudas independientes ni usan fechas o importes de pagos para reconocer resultados.
+`GET /api/reports/overview`, `GET /api/reports/results`, `GET /api/reports/top-products` y `GET /api/reports/top-categories` son consultas exclusivas del administrador. No incluyen deudas independientes ni usan fechas o importes de pagos para reconocer resultados.
 
 `/overview` devuelve el valor acumulado de cabello recibido, ingresos de entregas, costo del cabello vendido, margen bruto, valor del stock al costo y número de ventas con al menos una entrega. `/top-products` devuelve los tipos más vendidos con peso, ingresos, costo, margen y stock físico; `/top-categories` agrupa las ventas por calidad. Ambas listas admiten `limit` entre 1 y 20; el valor predeterminado es 5.
 
@@ -291,7 +296,7 @@ Los importes admiten hasta dos decimales. La fecha del abono va desde el registr
 
 Las rutas `/api/backups/**` son exclusivas del administrador. `GET /api/backups/settings` devuelve `intervalDays`, `lastConfirmedAt`, `pendingExportAt`, `nextReminderAt` y `due`. `PUT /api/backups/settings` acepta `{ "intervalDays": 7 }`, entre 1 y 365. `POST /api/backups/export` descarga el CSV integral y deja pendiente la confirmación; `POST /api/backups/confirm` registra que el administrador comprobó que el archivo quedó guardado. El sistema no puede comprobar por sí mismo si el archivo sigue en la computadora.
 
-La exportación toma una instantánea coherente de PostgreSQL. Usa UTF-8 con BOM, punto y coma y las columnas `Tipo de registro`, `Identificador`, `Datos completos JSON`. El manifiesto tiene versión 8, fecha, zona horaria y cantidad de filas de cada tabla. Incluye cuentas sin credenciales, catálogo, proveedores, apertura de inventario, operaciones, recepciones, entregas, pagos, lotes, asignaciones de costo, deudas, configuración, color principal e historiales. Excluye hashes de contraseña, metadatos de acceso y sesiones. La restauración también admite las versiones 3 a 7 anteriores; los respaldos sin peso final de venta reciben el mismo valor que el peso de cabello y los respaldos sin color reciben el predeterminado. La versión 2 del archivo generado por el prototipo usa otra estructura y no se importa automáticamente.
+La exportación toma una instantánea coherente de PostgreSQL. Usa UTF-8 con BOM, punto y coma y las columnas `Tipo de registro`, `Identificador`, `Datos completos JSON`. El manifiesto tiene versión 8, fecha, zona horaria y cantidad de filas de cada tabla. Incluye cuentas sin credenciales, catálogo, proveedores, apertura de inventario, operaciones, recepciones, entregas, lotes, asignaciones de costo, deudas, configuración, color principal e historiales. Excluye hashes de contraseña, metadatos de acceso y sesiones. La restauración también admite las versiones 3 a 7 anteriores; los respaldos sin peso final de venta reciben el mismo valor que el peso de cabello y los respaldos sin color reciben el predeterminado. La versión 2 del archivo generado por el prototipo usa otra estructura y no se importa automáticamente.
 
 ### Restauración
 
@@ -398,3 +403,23 @@ Empleados: abrir el detalle para restablecer o eliminar con motivo. Dueños: usa
 La eliminación usa `app_user.deleted_at`, desactiva la cuenta y revoca sus sesiones. Se oculta del listado y no se puede reactivar, editar, reasignar ni restablecer desde el panel. Se mantienen su identidad, compras, ventas, auditoría y saldos. El nombre de usuario y el CI siguen reservados. Eliminar un dueño finaliza su asignación; la sucursal permanece y puede recibir otro dueño. El administrador puede registrar el retiro de la utilidad pendiente del dueño anterior.
 
 Los respaldos CSV v8 incluyen la marca de eliminación. Las copias v3–v7 siguen siendo compatibles. Restaurar una copia anterior a una eliminación no vuelve a habilitar esa cuenta ni su asignación. El reinicio completo de producción es un procedimiento independiente: borra los datos, incluidas las cuentas, y requiere crear de nuevo al administrador.
+
+
+## Compras y ventas sin pagos separados
+
+Compras y Ventas registran únicamente sus importes. Sus estados representan recepción o entrega del cabello: **Recibida / Por recibir** y **Entregada / Por entregar**. Las rutas de pagos y cobros `/api/purchases/{id}/payments/**` y `/api/sales/{id}/payments/**` fueron retiradas. Deudas y los movimientos de dinero de sucursales conservan su funcionamiento independiente. Las migraciones antiguas y sus tablas de pagos se mantienen para la compatibilidad de respaldos; no se utilizan en los flujos actuales. El CSV integral conserva el formato v8.
+
+Todas las correcciones requieren administrador en la API, CSRF, versión vigente y motivo obligatorio; guardan usuario, fecha y valores anteriores y nuevos, incluidas recepciones y entregas afectadas. La edición del acuerdo, los movimientos físicos, las asignaciones de lotes y la auditoría se ejecutan en una transacción. Si hay un error, se revierte todo.
+
+Las ediciones reconstruyen el consumo de cabello según las fechas reales. Una compra antigua se puede reducir o cambiar de tipo si las ventas todavía pueden abastecerse con otros lotes que ya existían en la fecha de entrega. Una compra posterior nunca cubre una venta anterior. Un descuadre informa el tipo de cabello, gramos faltantes, cliente y fecha de la venta afectada. También se rechazan cambios que dejen reservas pendientes sin respaldo. Los reportes reflejan los importes y costos corregidos.
+
+Pruebas locales: reconstruir la API con `sudo docker compose -p cabello_test --env-file backend/.env.test -f backend/compose.test.yaml up --build -d`, ejecutar `npm run start:test` y abrir `http://127.0.0.1:4201/sistema`. Crear una compra recibida de 100 g, vender 60 g y corregir la compra a 80 g: debe permitirlo y dejar 20 g. Corregirla a 50 g sin otro lote anterior que la respalde debe mostrar un descuadre y conservar el registro original. Probar categoría, longitud, precios, agregar/quitar cabellos, motivo vacío y una cuenta de empleado. No se requiere vaciar la base ni crear migraciones adicionales para probar estos cambios.
+
+
+## Tarifa por kilo y colores de sucursales
+
+Las ventas de sucursal reciben `pricePerKg` (Bs./kg, positivo, hasta dos decimales), en lugar de un importe manual. La API calcula `amount = round(sum(items.weight) * pricePerKg / 1000, 2)` con redondeo HALF_UP. El peso sigue ingresándose en gramos. Cada venta aplica una tarifa al cabello seleccionado; si hay tarifas diferentes se registran ventas separadas. La tarifa se conserva en la venta y su historial. Se mantiene la prohibición de vender con pérdida y el reparto de utilidad al 50 %. Ejemplo: 250 g a Bs. 12.000/kg producen Bs. 3.000.
+
+El administrador puede crear una sucursal con `name` y `color`, o editar nombre, estado y color con motivo obligatorio. La paleta tiene diez opciones: azul, verde, rojo, morado, rosa, naranja, mostaza, turquesa, índigo y gris. Se puede cambiar el color aunque la sucursal esté desactivada o tenga movimientos. El dueño ve el color asignado en su sucursal.
+
+La migración V25 asigna azul a las sucursales anteriores y conserva los importes de las ventas existentes, cuya tarifa acordada no se conoce. Los respaldos nuevos utilizan v9; siguen admitiéndose v3–v8. En las copias anteriores se completa el color azul y las ventas conservan su importe, sin inventar una tarifa acordada.

@@ -17,24 +17,9 @@ type Supplier = {
   modifiedAt: string | null;
 };
 type SupplierForm = Pick<Supplier, 'name' | 'phone' | 'city' | 'address' | 'mapsUrl'>;
-type SupplierHistory = {
-  id: number;
-  changedAt: string;
-  eventType: string;
-  reason: string | null;
-  oldValues: SupplierForm | null;
-  newValues: SupplierForm | null;
-};
 type SortKey = 'name' | 'phone' | 'city' | 'createdAt';
 
 const emptyForm = (): SupplierForm => ({ name: '', phone: '', city: '', address: '', mapsUrl: '' });
-const fieldLabels: { key: keyof SupplierForm; label: string }[] = [
-  { key: 'name', label: 'Nombre' },
-  { key: 'phone', label: 'Teléfono' },
-  { key: 'city', label: 'Ciudad' },
-  { key: 'address', label: 'Dirección' },
-  { key: 'mapsUrl', label: 'Google Maps' },
-];
 
 @Component({
   selector: 'app-connected-suppliers',
@@ -57,7 +42,6 @@ export class ConnectedSuppliers implements OnInit {
     });
   });
   readonly selected = signal<Supplier | null>(null);
-  readonly history = signal<SupplierHistory[]>([]);
   readonly busy = signal(false);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -95,16 +79,11 @@ export class ConnectedSuppliers implements OnInit {
     this.sortDirection.set(direction === 'desc' ? -1 : 1);
   }
 
-  async select(supplier: Supplier): Promise<void> {
+  select(supplier: Supplier): void {
     if (this.busy()) return;
     this.selected.set(supplier);
     this.deleteOpen.set(false);
     this.error.set('');
-    try {
-      this.history.set(await this.api.get<SupplierHistory[]>(`/api/suppliers/${supplier.id}/history`));
-    } catch (error) {
-      this.error.set(this.errorMessage(error));
-    }
   }
 
   create(): void {
@@ -157,7 +136,6 @@ export class ConnectedSuppliers implements OnInit {
       this.formOpen.set(false);
       this.selected.set(supplier);
       this.suppliers.set(await this.api.get<Supplier[]>('/api/suppliers'));
-      this.history.set(await this.api.get<SupplierHistory[]>(`/api/suppliers/${supplier.id}/history`));
       this.message.set(this.editing() ? 'Proveedor actualizado.' : 'Proveedor registrado.');
     } catch (error) {
       this.error.set(this.errorMessage(error));
@@ -182,7 +160,6 @@ export class ConnectedSuppliers implements OnInit {
         { reason: this.deleteReason.trim() });
       this.suppliers.set(await this.api.get<Supplier[]>('/api/suppliers'));
       this.selected.set(null);
-      this.history.set([]);
       this.deleteOpen.set(false);
       this.deleteReason = '';
       this.message.set('Proveedor eliminado.');
@@ -191,12 +168,6 @@ export class ConnectedSuppliers implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  historyChanges(entry: SupplierHistory): { label: string; before: string; after: string }[] {
-    return fieldLabels.filter(({ key }) => (entry.oldValues?.[key] ?? '') !== (entry.newValues?.[key] ?? ''))
-      .map(({ key, label }) => ({ label, before: entry.oldValues?.[key] || '—',
-        after: entry.newValues?.[key] || '—' }));
   }
 
   private errorMessage(error: unknown): string {

@@ -29,6 +29,21 @@ class StockAllocationService {
         for (HairType type : types) rebuildType(type);
     }
 
+    // Se llama dentro de la misma transacción que la edición y su reconstrucción.
+    void clear(Collection<HairType> affectedTypes) {
+        inventory.lockTypes(affectedTypes);
+        for (HairType type : affectedTypes.stream().distinct().sorted().toList()) {
+            jdbc.update("""
+                DELETE FROM stock_consumption WHERE stock_lot_id IN (
+                    SELECT id FROM stock_lot WHERE category_code = ? AND length_cm = ?
+                ) OR delivery_line_id IN (
+                    SELECT d.id FROM sale_delivery_line d JOIN sale_line l ON l.id = d.sale_line_id
+                    WHERE l.category_code = ? AND l.length_cm = ?
+                )
+                """, type.categoryCode(), type.lengthCm(), type.categoryCode(), type.lengthCm());
+        }
+    }
+
     private void rebuildType(HairType type) {
         List<MutableLot> lots = jdbc.query("""
             SELECT id, effective_at, original_weight
@@ -41,15 +56,18 @@ class StockAllocationService {
                 row.getBigDecimal("original_weight")
             ), type.categoryCode(), type.lengthCm());
         List<DeliveredLine> deliveries = jdbc.query("""
-            SELECT dl.id, dl.weight, sd.effective_at
+            SELECT dl.id, dl.weight, sd.effective_at, s.customer_name, c.display_name
             FROM sale_delivery_line dl
             JOIN sale_delivery sd ON sd.id = dl.delivery_id
             JOIN sale_line l ON l.id = dl.sale_line_id
+            JOIN sale_order s ON s.id = sd.sale_id
+            JOIN hair_category c ON c.code = l.category_code
             WHERE l.category_code = ? AND l.length_cm = ? AND sd.voided_at IS NULL
             ORDER BY sd.effective_at, sd.recorded_at, sd.id, dl.id
             """, (row, number) -> new DeliveredLine(
                 (UUID) row.getObject("id"), row.getBigDecimal("weight"),
-                row.getTimestamp("effective_at").toInstant()
+                row.getTimestamp("effective_at").toInstant(), row.getString("customer_name"),
+                row.getString("display_name")
             ), type.categoryCode(), type.lengthCm());
 
         List<Allocation> allocations = new ArrayList<>();
@@ -64,7 +82,8 @@ class StockAllocationService {
                 allocations.add(new Allocation(delivery.id(), lot.id, taken));
             }
             if (needed.signum() > 0) {
-                throw new AllocationProblem(type, delivery.id(), delivery.effectiveAt(), needed);
+                throw new AllocationProblem(type, delivery.id(), delivery.effectiveAt(), needed,
+                    delivery.customerName(), delivery.categoryName());
             }
         }
 
@@ -97,7 +116,8 @@ class StockAllocationService {
         }
     }
 
-    private record DeliveredLine(UUID id, BigDecimal weight, Instant effectiveAt) {}
+    private record DeliveredLine(UUID id, BigDecimal weight, Instant effectiveAt,
+                                 String customerName, String categoryName) {}
     private record Allocation(UUID deliveryLineId, UUID stockLotId, BigDecimal weight) {}
 
     static final class AllocationProblem extends RuntimeException {
@@ -107,9 +127,12 @@ class StockAllocationService {
         private final BigDecimal missing;
 
         AllocationProblem(HairType type, UUID deliveryLineId, Instant effectiveAt,
-                          BigDecimal missing) {
-            super("Faltan " + missing + " g de " + type.categoryCode() + " "
-                + type.lengthCm() + " cm para una entrega del " + effectiveAt + ".");
+                          BigDecimal missing, String customerName, String categoryName) {
+            super("Faltan " + missing.toPlainString() + " g de " + categoryName + " "
+                + type.lengthCm() + " cm para la venta a " + customerName + " del "
+                + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                    .withZone(java.time.ZoneId.of("America/La_Paz")).format(effectiveAt)
+                + ". Ese cabello ya fue considerado en una entrega de venta.");
             this.type = type;
             this.deliveryLineId = deliveryLineId;
             this.effectiveAt = effectiveAt;

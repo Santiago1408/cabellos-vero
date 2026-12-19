@@ -17,9 +17,6 @@ export type SaleSummary = {
   deliveredFinalWeight: number;
   agreedTotal: number;
   deliveredValue: number;
-  payableTotal: number;
-  paidTotal: number;
-  balance: number;
 };
 
 export type SaleLine = {
@@ -55,17 +52,6 @@ export type SaleDelivery = {
   items: { id: string; lineId: string; weight: number; finalWeight: number; consumedLots: SaleConsumption[] }[];
 };
 
-export type SalePayment = {
-  id: string;
-  paymentDate: string;
-  amount: number;
-  method: 'CASH' | 'QR' | 'TRANSFER' | 'OTHER';
-  reference: string;
-  recordedAt: string;
-  updatedAt: string | null;
-  voidedAt: string | null;
-};
-
 export type SaleHistory = {
   id: number;
   changedAt: string;
@@ -80,7 +66,6 @@ export type SaleDetail = {
   summary: SaleSummary;
   lines: SaleLine[];
   deliveries: SaleDelivery[];
-  payments: SalePayment[];
   history: SaleHistory[];
 };
 

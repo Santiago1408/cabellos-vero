@@ -99,17 +99,6 @@
         </div>
       }
     </header>
-    @if (showBackupReminder()) {
-      <div class="backup-reminder" role="status">
-        <div>
-          <strong>Respaldo de datos pendiente</strong>
-          <span>{{ store.lastBackupAt() ? 'Se cumplió el plazo configurado para guardar una nueva copia.' : 'Todavía no se registró un respaldo guardado.' }}</span>
-        </div>
-        <a routerLink="/configuracion" class="backup-reminder-link">Ir a Configuración</a>
-        <span class="backup-reminder-mobile">Realízalo desde una computadora.</span>
-        <button type="button" class="backup-reminder-dismiss" aria-label="Cerrar aviso de respaldo" title="Cerrar aviso" (click)="dismissBackupReminder()"><app-icon name="close" /></button>
-      </div>
-    }
     <main class="page-content"><router-outlet /></main>
   </div>
 </div>

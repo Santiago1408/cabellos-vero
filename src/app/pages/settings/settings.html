@@ -6,8 +6,7 @@
     <h2>Perfil</h2>
     @if (store.role() === 'admin') {
       <p class="muted">Cuenta de administrador de esta demostración.</p>
-      <label class="field-label">Nombre visible
-        <input class="field-input" name="adminName" [(ngModel)]="adminName" />
+      <label class="field-label"><span>Nombre visible <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="adminName" [(ngModel)]="adminName" />
       </label>
       <p class="profile-data">Usuario: <strong>{{ store.currentUsername() }}</strong></p>
       <button type="button" class="btn btn-primary" (click)="saveAdminName()">Guardar nombre</button>
@@ -25,14 +24,11 @@
       </dl>
       <form class="password-form" (ngSubmit)="saveEmployeePassword()">
         <h3>{{ store.mustChangePassword() ? 'Crear nueva contraseña' : 'Cambiar contraseña' }}</h3>
-        <label class="field-label">Contraseña actual
-          <input class="field-input" type="password" name="currentPassword" autocomplete="current-password" [(ngModel)]="currentPassword" required />
+        <label class="field-label"><span>Contraseña actual <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="currentPassword" autocomplete="current-password" [(ngModel)]="currentPassword" required />
         </label>
-        <label class="field-label">Nueva contraseña
-          <input class="field-input" type="password" name="newPassword" autocomplete="new-password" [(ngModel)]="newPassword" required minlength="8" />
+        <label class="field-label"><span>Nueva contraseña <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="newPassword" autocomplete="new-password" [(ngModel)]="newPassword" required minlength="8" />
         </label>
-        <label class="field-label">Confirmar nueva contraseña
-          <input class="field-input" type="password" name="confirmNewPassword" autocomplete="new-password" [(ngModel)]="confirmNewPassword" required />
+        <label class="field-label"><span>Confirmar nueva contraseña <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="confirmNewPassword" autocomplete="new-password" [(ngModel)]="confirmNewPassword" required />
         </label>
         @if (passwordError()) { <p class="form-error" role="alert">{{ passwordError() }}</p> }
         @if (passwordSuccess()) { <p class="password-success" role="status">Contraseña actualizada.</p> }
@@ -41,34 +37,6 @@
     }
   </section>
   @if (store.role() === 'admin') {
-    <section class="card settings-card">
-      <h2>Respaldo de datos</h2>
-      <p class="muted">Descarga todas las categorías, longitudes, productos, compras, ventas, proveedores, deudas, empleados e historiales del prototipo.</p>
-      <label class="field-label">Recordar respaldo cada cuántos días
-        <input class="field-input" type="number" min="1" max="365" step="1" [(ngModel)]="backupIntervalDraft" />
-      </label>
-      @if (backupIntervalError()) { <p class="form-error" role="alert">{{ backupIntervalError() }}</p> }
-      <button type="button" class="btn btn-outline" (click)="saveBackupInterval()">Guardar frecuencia</button>
-      <p class="profile-data">Último respaldo guardado:
-        @if (store.lastBackupAt(); as lastBackupAt) { <strong>{{ modifiedLabel(lastBackupAt) }}</strong> }
-        @else { <strong>Aún no registrado</strong> }
-      </p>
-      <p class="profile-data">Próximo recordatorio:
-        @if (store.nextBackupAt(); as nextBackupAt) { <strong>{{ modifiedLabel(nextBackupAt) }}</strong> }
-        @else { <strong>Pendiente ahora</strong> }
-      </p>
-      <div class="backup-download-controls download-button">
-        @if (backupError()) { <p class="form-error" role="alert">{{ backupError() }}</p> }
-        <button type="button" class="btn btn-outline" (click)="downloadBackup()">Descargar respaldo CSV</button>
-        @if (store.pendingBackupAt()) {
-          <p class="inline-hint">La descarga se inició. Cuando compruebes que el archivo está guardado en tu computadora, confírmalo aquí para reiniciar el recordatorio.</p>
-          <button type="button" class="btn btn-primary" (click)="confirmBackupSaved()">Confirmar archivo guardado</button>
-        }
-        <p class="muted">El archivo CSV incluye los datos del negocio y de los empleados, pero no sus contraseñas. Guárdalo en un lugar al que solo tenga acceso el administrador. La restauración desde el panel se implementará con el backend.</p>
-        <p class="muted">Conserva las cuatro copias más recientes. Elimina una antigua solo después de comprobar que la nueva quedó guardada. Si cambias la frecuencia, cambiará el periodo que cubren esas copias.</p>
-      </div>
-      <p class="muted backup-mobile-note">La descarga del respaldo está disponible desde una computadora.</p>
-    </section>
     <section class="card settings-card">
       <h2>Apariencia</h2>
       <p class="muted">Tema inicial en escala de grises.</p>

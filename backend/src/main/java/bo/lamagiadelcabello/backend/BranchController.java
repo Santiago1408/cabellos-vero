@@ -13,7 +13,7 @@ class BranchController {
     BranchController(BranchService branches){this.branches=branches;}
     private UUID actor(Authentication auth){return ((AccountPrincipal)auth.getPrincipal()).id();}
     @GetMapping("/api/branches") List<Overview> list(Authentication auth){return branches.list(actor(auth));}
-    @PostMapping("/api/branches") Map<String,UUID> create(@RequestBody Name input,Authentication auth){return result(branches.create(input.name(),actor(auth)));}
+    @PostMapping("/api/branches") Map<String,UUID> create(@RequestBody Name input,Authentication auth){return result(branches.create(input.name(),input.color(),actor(auth)));}
     @PutMapping("/api/branches/{id}") void edit(@PathVariable UUID id,@RequestBody BranchEdit input,Authentication auth){branches.edit(id,input,actor(auth));}
     @PostMapping("/api/branches/{id}/owner") void assign(@PathVariable UUID id,@RequestBody Assign input,Authentication auth){branches.assign(id,input,actor(auth));}
     @GetMapping("/api/branch-owners") List<Owner> owners(Authentication auth){return branches.owners(actor(auth));}
@@ -33,5 +33,5 @@ class BranchController {
     @ExceptionHandler(Problem.class) ResponseEntity<Map<String,String>> problem(Problem error){return ResponseEntity.status(error.status).body(Map.of("error",error.getMessage()));}
     @ExceptionHandler(DataIntegrityViolationException.class) ResponseEntity<Map<String,String>> conflict(DataIntegrityViolationException error){return ResponseEntity.status(409).body(Map.of("error","El usuario, la asignación o la solicitud ya existe, o hay una relación incompatible. Actualiza el detalle antes de continuar."));}
     private Map<String,UUID> result(UUID id){return Map.of("id",id);}
-    record Name(String name){}
+    record Name(String name,String color){}
 }

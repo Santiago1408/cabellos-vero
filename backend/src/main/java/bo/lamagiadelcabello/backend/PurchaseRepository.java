@@ -170,8 +170,57 @@ class PurchaseRepository {
     }
 
     void deleteLine(UUID id) {
+        jdbc.update("DELETE FROM stock_lot WHERE receipt_line_id IN (SELECT id FROM purchase_receipt_line WHERE purchase_line_id = ?)", id);
+        jdbc.update("DELETE FROM purchase_receipt_line WHERE purchase_line_id = ?", id);
         jdbc.update("DELETE FROM purchase_line WHERE id = ?", id);
     }
+
+    void reconcileReceivedLine(UUID lineId, String categoryCode, int lengthCm,
+                               BigDecimal price, BigDecimal received, UUID fallbackReceipt) {
+        var items = jdbc.query("""
+            SELECT i.id, lot.id AS lot_id, i.weight
+            FROM purchase_receipt_line i JOIN purchase_receipt r ON r.id = i.receipt_id
+            JOIN stock_lot lot ON lot.receipt_line_id = i.id
+            WHERE i.purchase_line_id = ? AND r.voided_at IS NULL
+            ORDER BY r.effective_at, r.recorded_at, r.id, i.id
+            FOR UPDATE OF lot
+            """, (r, n) -> new ReceivedPart((UUID) r.getObject("id"),
+                (UUID) r.getObject("lot_id"), r.getBigDecimal("weight")), lineId);
+        jdbc.update("""
+            UPDATE stock_lot SET category_code = ?, length_cm = ?, cost_per_gram = ?
+            WHERE receipt_line_id IN (SELECT id FROM purchase_receipt_line WHERE purchase_line_id = ?)
+            """, categoryCode, lengthCm, price, lineId);
+        if (items.isEmpty() && received.signum() > 0) {
+            Receipt receipt = findReceiptById(fallbackReceipt).orElseThrow();
+            UUID itemId = UUID.randomUUID();
+            addReceiptLine(itemId, receipt.id(), receipt.purchaseId(), lineId, received);
+            addStockLot(UUID.randomUUID(), itemId, categoryCode, lengthCm, price,
+                received, receipt.effectiveAt());
+            return;
+        }
+        var weights = MovementWeights.resize(items.stream().map(ReceivedPart::weight).toList(), received);
+        for (int i = 0; i < items.size(); i++) {
+            ReceivedPart part = items.get(i);
+            BigDecimal weight = weights.get(i);
+            if (weight.signum() == 0) {
+                jdbc.update("DELETE FROM stock_lot WHERE id = ?", part.lotId());
+                jdbc.update("DELETE FROM purchase_receipt_line WHERE id = ?", part.id());
+            } else {
+                updateReceiptItem(part.id(), weight);
+                updateStockLotWeight(part.lotId(), weight, weight);
+            }
+        }
+    }
+
+    void voidEmptyReceipts(UUID purchaseId) {
+        jdbc.update("""
+            UPDATE purchase_receipt r SET voided_at = now()
+            WHERE r.purchase_id = ? AND r.voided_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM purchase_receipt_line i WHERE i.receipt_id = r.id)
+            """, purchaseId);
+    }
+
+    private record ReceivedPart(UUID id, UUID lotId, BigDecimal weight) {}
 
     void updateLotCost(UUID purchaseLineId, BigDecimal pricePerGram) {
         jdbc.update("""

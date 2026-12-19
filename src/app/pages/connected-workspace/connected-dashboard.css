@@ -1,8 +1,67 @@
-@import './connected-reports.css';
 .connected-link { border: 0; background: transparent; cursor: pointer; font: inherit; text-align: left; }
-.quick-counts button { border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 10px; color: #555; background: white; font: inherit; font-size: 11px; cursor: pointer; }
-.pending-link.connected-link { display: flex; width: 100%; }
-@media (max-width: 1200px) { .quick-counts button { min-height: 48px; font-size: 14px; } .quick-counts button strong { font-size: 22px; } }
-
-/* Use the same value hierarchy throughout the workspace. */
-.quick-counts button strong { font-size: var(--data-detail-size); font-weight: var(--data-value-weight); line-height: 1.25; overflow-wrap: anywhere; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+.home-results, .home-pending, .home-chart, .home-products { grid-column: 1 / -1; }
+.home-heading { gap: 10px; flex-wrap: wrap; align-items: center; }
+.home-heading p { margin: 5px 0 0; color: var(--color-muted); font-size: 13px; }
+.home-month { text-transform: capitalize; }
+.home-financial-grid { display: grid; grid-template-columns: minmax(0,1.5fr) repeat(3,minmax(0,1fr)); gap: 14px; padding: 0 24px 24px; align-items: stretch; }
+.home-margin, .home-stat { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--color-border); border-radius: 9px; }
+.home-margin { background: var(--color-primary-soft); color: var(--color-primary); border-color: transparent; justify-content: center; }
+.home-margin > span, .home-stat-label { font-size: 13px; font-weight: 650; }
+.home-margin strong { font-size: clamp(25px, 3vw, 35px); line-height: 1.2; overflow-wrap: anywhere; }
+.home-negative strong { color: var(--color-delete); }
+.home-stat strong { font-size: var(--data-summary-size); line-height: 1.25; overflow-wrap: anywhere; font-weight: var(--data-value-weight); }
+.home-margin small, .home-stat small { font-size: 12px; line-height: 1.45; color: var(--color-muted); }
+.home-stat-label { display: flex; align-items: center; gap: 7px; }
+.home-stat-label app-icon { width: 18px; height: 18px; color: var(--color-muted); }
+.home-panel-content { padding: 0 24px 24px; }
+.home-stock { border: 0; padding: 10px 0 0; }
+.home-debts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.home-pending-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 0 24px 24px; }
+.home-pending-group { min-width: 0; border: 1px solid var(--color-border); border-radius: 9px; overflow: hidden; }
+.home-pending-heading { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px; border: 0; background: var(--color-primary-soft); color: var(--color-primary); font: inherit; text-align: left; cursor: pointer; }
+.home-pending-heading > span { flex: 1; font-size: 14px; font-weight: 650; }
+.home-pending-heading strong { font-size: 20px; }
+.home-pending-record { display: grid; grid-template-columns: minmax(0,3fr) minmax(0,2fr); gap: 10px; align-items: center; width: 100%; padding: 12px 14px; border: 0; border-top: 1px solid var(--color-border); background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.home-pending-record:hover { background: var(--color-subtle,#f7f7f7); }
+.home-pending-record > div { display: grid; gap: 4px; min-width: 0; }
+.home-pending-record strong { font-size: 14px; overflow-wrap: anywhere; }
+.home-pending-record small, .home-pending-value > span { font-size: 12px; color: var(--color-muted); overflow-wrap: anywhere; }
+.home-pending-value { text-align: right; }
+.home-pending-value strong { font-size: var(--data-detail-size); }
+.home-empty { margin: 0; color: var(--color-muted); font-size: 13px; padding: 14px; }
+.home-more { margin: 12px 14px; }
+.home-chart-area { display: flex; gap: 8px; padding: 8px 24px 0; }
+.home-chart-axis { height: 180px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; color: var(--color-muted); font-size: 11px; }
+.home-chart-columns { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); flex: 1; min-width: 0; background: repeating-linear-gradient(to bottom, #ededed 0 1px, transparent 1px 25%); background-size: 100% 180px; background-repeat: no-repeat; }
+.home-chart-column { min-width: 0; display: grid; gap: 5px; text-align: center; }
+.home-chart-pair { height: 180px; display: flex; justify-content: center; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--color-border); }
+.home-chart-pair span { display: block; width: min(30%,28px); border-radius: 4px 4px 0 0; }
+.connected-report-purchase, .legend-swatch.black { background: var(--color-primary); }
+.connected-report-sale, .legend-swatch.gray { background: var(--color-chart-secondary); }
+.home-chart-column small { color: var(--color-muted); font-size: 12px; }
+.chart-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; padding: 14px; font-size: 12px; color: var(--color-muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 9px; height: 9px; display: inline-block; border-radius: 2px; }
+.home-chart-details { padding: 0 24px 18px; }
+.home-chart-details summary { cursor: pointer; font-size: 13px; color: var(--color-primary); font-weight: 650; padding-block: 8px; }
+.home-chart-table { width: 100%; }
+.home-chart-table td, .home-chart-table th { white-space: normal; font-size: 12px; padding: 9px 6px; text-align: right; }
+.home-chart-table td:first-child, .home-chart-table th:first-child { text-align: left; }
+@media (max-width: 1200px) {
+  .home-financial-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .home-margin { grid-column: 1 / -1; }
+  .home-heading p { font-size: 13px; }
+}
+@media (max-width: 850px) {
+  .home-grid, .home-pending-grid { grid-template-columns: minmax(0,1fr); }
+  .home-financial-grid, .home-panel-content, .home-pending-grid, .home-chart-details { padding-inline: 16px; }
+}
+@media (max-width: 600px) {
+  .home-financial-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .home-financial-grid > .home-stat:last-child { grid-column: 1 / -1; }
+  .home-chart-area { padding-inline: 12px; }
+  .home-chart-pair { gap: 3px; }
+  .home-pending-record { padding: 10px; }
+  .home-stat { padding: 12px; }
+}

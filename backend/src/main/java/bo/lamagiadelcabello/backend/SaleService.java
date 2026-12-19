@@ -40,19 +40,16 @@ class SaleService {
     private final SaleInventoryRepository inventory;
     private final CatalogRepository catalog;
     private final StockAllocationService allocation;
-    private final SalePaymentRepository payments;
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
 
     SaleService(SaleRepository sales, SaleInventoryRepository inventory,
                 CatalogRepository catalog, StockAllocationService allocation,
-                SalePaymentRepository payments,
                 TransactionTemplate transactions, ObjectMapper json) {
         this.sales = sales;
         this.inventory = inventory;
         this.catalog = catalog;
         this.allocation = allocation;
-        this.payments = payments;
         this.transactions = transactions;
         this.json = json;
     }
@@ -138,121 +135,73 @@ class SaleService {
         EditInput input = validateEdit(raw);
         try {
             return transactions.execute(status -> {
-                Sale before = sales.findByIdForUpdate(saleId)
-                    .orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "SALE_NOT_FOUND",
-                        "Venta no encontrada."));
-                if (before.version() != input.expectedVersion()) {
-                    throw problem(HttpStatus.CONFLICT, "SALE_VERSION_CONFLICT",
-                        "La venta cambió desde que la abriste. Recarga el detalle antes de editar.");
+                Sale before = lockedAtVersion(saleId, input.expectedVersion());
+                if (before.status().equals("CANCELED")) {
+                    throw problem(HttpStatus.CONFLICT, "SALE_CANCELED", "No se puede editar una venta anulada.");
                 }
-                boolean confirmed = before.status().equals("CONFIRMED");
-                if (!before.status().equals("PENDING") && !confirmed) {
-                    throw problem(HttpStatus.CONFLICT, "SALE_CANCELED",
-                        "No se puede editar una venta anulada.");
-                }
-                if (confirmed && before.acceptedPendingStock() != input.acceptPendingStock()) {
-                    throw problem(HttpStatus.CONFLICT, "CONFIRMED_SALE_IMMUTABLE",
-                        "No puedes cambiar la aceptación de stock pendiente de una venta confirmada.");
+                for (var movement : sales.deliveries(saleId)) {
+                    if (movement.voidedAt() == null) requireMovementDate(input.operationDate(), movement.effectiveAt());
                 }
                 List<SaleLine> oldLines = sales.lines(saleId);
                 Map<UUID, SaleLine> oldById = new HashMap<>();
-                Map<HairType, BigDecimal> ownReserved = new TreeMap<>();
-                for (SaleLine line : oldLines) {
-                    oldById.put(line.id(), line);
-                    ownReserved.merge(new HairType(line.categoryCode(), line.lengthCm()),
-                        line.agreedWeight().subtract(line.deliveredWeight()), BigDecimal::add);
-                }
+                oldLines.forEach(line -> oldById.put(line.id(), line));
+                Set<HairType> affected = typesOf(oldLines);
                 Set<UUID> suppliedIds = new HashSet<>();
-                Map<HairType, BigDecimal> requested = new TreeMap<>();
-                for (EditLineInput line : input.lines()) {
-                    if (confirmed && line.id() == null) {
-                        throw problem(HttpStatus.CONFLICT, "CONFIRMED_SALE_IMMUTABLE",
-                            "No puedes agregar líneas a una venta confirmada.");
-                    }
-                    if (line.id() != null && (!suppliedIds.add(line.id())
-                        || !oldById.containsKey(line.id()))) {
-                        throw problem(HttpStatus.BAD_REQUEST, "INVALID_LINE",
-                            "Una línea está duplicada o no pertenece a esta venta.");
-                    }
-                    SaleLine original = line.id() == null ? null : oldById.get(line.id());
-                    if (confirmed && (original == null
-                        || !original.categoryCode().equals(line.categoryCode())
-                        || original.lengthCm() != line.lengthCm()
-                        || original.agreedWeight().compareTo(line.weight()) != 0
-                        || original.finalWeight().compareTo(line.finalWeight()) != 0)) {
-                        throw problem(HttpStatus.CONFLICT, "CONFIRMED_SALE_IMMUTABLE",
-                            "Solo puedes corregir datos generales y precios en una venta confirmada.");
-                    }
-                    if (original != null && original.deliveredWeight().signum() > 0) {
-                        if (!original.categoryCode().equals(line.categoryCode())
-                            || original.lengthCm() != line.lengthCm()
-                            || line.weight().compareTo(original.deliveredWeight()) < 0
-                            || line.finalWeight().compareTo(original.deliveredFinalWeight()) < 0
-                            || line.finalWeight().subtract(original.deliveredFinalWeight())
-                                .compareTo(line.weight().subtract(original.deliveredWeight())) < 0) {
-                            throw problem(HttpStatus.CONFLICT, "DELIVERED_LINE_IMMUTABLE",
-                                "No puedes cambiar el tipo ni reducir el peso por debajo de lo ya entregado.");
-                        }
-                    }
-                    requested.merge(new HairType(line.categoryCode(), line.lengthCm()),
-                        line.weight().subtract(original == null ? BigDecimal.ZERO
-                            : original.deliveredWeight()), BigDecimal::add);
-                }
-                for (SaleLine old : oldLines) {
-                    if (confirmed && !suppliedIds.contains(old.id())) {
-                        throw problem(HttpStatus.CONFLICT, "CONFIRMED_SALE_IMMUTABLE",
-                            "No puedes quitar líneas de una venta confirmada.");
-                    }
-                    if (!suppliedIds.contains(old.id()) && old.deliveredWeight().signum() > 0) {
-                        throw problem(HttpStatus.CONFLICT, "DELIVERED_LINE_IMMUTABLE",
-                            "No puedes quitar una línea con cabello ya entregado.");
-                    }
-                }
-                Set<HairType> affected = new HashSet<>(ownReserved.keySet());
-                affected.addAll(requested.keySet());
-                inventory.lockTypes(affected);
-                validateCatalog(requested.keySet());
-                if (!confirmed) {
-                    requireAvailability(requested, ownReserved, input.acceptPendingStock());
-                }
-
                 boolean changed = !before.customerName().equals(input.customerName())
                     || !before.operationDate().equals(input.operationDate())
                     || before.acceptedPendingStock() != input.acceptPendingStock();
+                for (EditLineInput line : input.lines()) {
+                    if (line.id() != null && (!suppliedIds.add(line.id()) || !oldById.containsKey(line.id()))) {
+                        throw problem(HttpStatus.BAD_REQUEST, "INVALID_LINE", "Una línea está duplicada o no pertenece a esta venta.");
+                    }
+                    affected.add(new HairType(line.categoryCode(), line.lengthCm()));
+                    SaleLine old = oldById.get(line.id());
+                    changed |= old == null || !old.categoryCode().equals(line.categoryCode())
+                        || old.lengthCm() != line.lengthCm() || old.agreedWeight().compareTo(line.weight()) != 0
+                        || old.finalWeight().compareTo(line.finalWeight()) != 0
+                        || old.pricePerGram().compareTo(line.pricePerGram()) != 0;
+                }
+                changed |= suppliedIds.size() != oldLines.size();
+                if (!changed) throw problem(HttpStatus.BAD_REQUEST, "NO_CHANGES", "No hay cambios en la venta.");
+                validateCatalog(affected);
+                inventory.lockTypes(affected);
+                String oldValues = snapshotEditJson(before, oldLines);
+                UUID lastDelivery = sales.deliveries(saleId).stream().filter(d -> d.voidedAt() == null)
+                    .reduce((a, b) -> b).map(Delivery::id).orElse(null);
+                allocation.clear(affected);
                 for (SaleLine old : oldLines) {
-                    if (suppliedIds.contains(old.id())) continue;
-                    sales.deleteLine(old.id());
-                    changed = true;
+                    if (!suppliedIds.contains(old.id())) sales.deleteLine(old.id());
                 }
                 for (EditLineInput line : input.lines()) {
-                    if (line.id() == null) {
-                        sales.addLine(UUID.randomUUID(), saleId, line.categoryCode(),
-                            line.lengthCm(), line.weight(), line.finalWeight(), line.pricePerGram());
-                        changed = true;
-                        continue;
-                    }
                     SaleLine old = oldById.get(line.id());
-                    if (old.categoryCode().equals(line.categoryCode())
-                        && old.lengthCm() == line.lengthCm()
-                        && old.agreedWeight().compareTo(line.weight()) == 0
-                        && old.finalWeight().compareTo(line.finalWeight()) == 0
-                        && old.pricePerGram().compareTo(line.pricePerGram()) == 0) continue;
-                    sales.updateLine(line.id(), line.categoryCode(), line.lengthCm(),
+                    UUID id = old == null ? UUID.randomUUID() : old.id();
+                    if (old == null) sales.addLine(id, saleId, line.categoryCode(), line.lengthCm(),
                         line.weight(), line.finalWeight(), line.pricePerGram());
-                    changed = true;
+                    else sales.updateLine(id, line.categoryCode(), line.lengthCm(),
+                        line.weight(), line.finalWeight(), line.pricePerGram());
+                    boolean complete = old == null ? before.status().equals("CONFIRMED")
+                        : old.deliveredWeight().compareTo(old.agreedWeight()) == 0
+                            && old.deliveredFinalWeight().compareTo(old.finalWeight()) == 0;
+                    BigDecimal delivered = complete ? line.weight()
+                        : (old == null ? BigDecimal.ZERO : old.deliveredWeight().min(line.weight()));
+                    BigDecimal deliveredFinal = complete ? line.finalWeight()
+                        : (old == null ? BigDecimal.ZERO : old.deliveredFinalWeight()
+                            .min(line.finalWeight().subtract(line.weight().subtract(delivered))).max(delivered));
+                    sales.reconcileDeliveredLine(id, delivered, deliveredFinal, lastDelivery);
                 }
-                if (!changed) {
-                    throw problem(HttpStatus.BAD_REQUEST, "NO_CHANGES", "No hay cambios en la venta.");
-                }
-                String oldValues = snapshotJson(before, oldLines);
-                sales.updateHeader(saleId, input.customerName(), input.operationDate(),
-                    input.acceptPendingStock());
-                SalePaymentService.requireWithinPayable(payments.totalActive(saleId),
-                    SalePaymentService.payableTotal(before, sales.lines(saleId)));
-                sales.touch(saleId);
+                sales.voidEmptyDeliveries(saleId);
+                sales.updateHeader(saleId, input.customerName(), input.operationDate(), input.acceptPendingStock());
+                rebuildAllocations(affected);
+                List<SaleLine> afterLines = sales.lines(saleId);
+                sales.reconcileStatusAfterDeliveryChange(saleId, isCompleted(afterLines));
+                Map<HairType, BigDecimal> pending = new TreeMap<>();
+                for (SaleLine line : afterLines) pending.merge(new HairType(line.categoryCode(), line.lengthCm()),
+                    line.agreedWeight().subtract(line.deliveredWeight()), BigDecimal::add);
+                requireAvailability(pending, pending, input.acceptPendingStock());
+                ensureReservationsBacked(affected);
                 Sale after = get(saleId);
                 sales.addHistory(saleId, "SALE_UPDATED", actorId, input.reason(),
-                    oldValues, snapshotJson(after, sales.lines(saleId)));
+                    oldValues, snapshotEditJson(after, afterLines));
                 return after;
             });
         } catch (DataIntegrityViolationException conflict) {
@@ -276,8 +225,6 @@ class SaleService {
             String oldValues = snapshotJson(before, lines);
             sales.cancel(saleId);
             Sale after = get(saleId);
-            SalePaymentService.requireWithinPayable(payments.totalActive(saleId),
-                SalePaymentService.payableTotal(after, lines));
             sales.addHistory(saleId, "SALE_CANCELED", actorId, reason,
                 oldValues, snapshotJson(after, lines));
             return after;
@@ -301,6 +248,7 @@ class SaleService {
                     throw problem(HttpStatus.CONFLICT, "SALE_NOT_PENDING",
                         "Esta venta ya no tiene entregas pendientes.");
                 }
+                requireMovementDate(before.operationDate(), input.effectiveAt().toInstant());
                 List<SaleLine> oldLines = sales.lines(saleId);
                 Map<UUID, SaleLine> byId = oldLines.stream().collect(
                     Collectors.toMap(SaleLine::id, line -> line));
@@ -385,6 +333,7 @@ class SaleService {
         return transactions.execute(status -> {
             Sale before = lockedAtVersion(saleId, input.expectedVersion());
             Delivery delivery = activeDelivery(saleId, deliveryId);
+            requireMovementDate(before.operationDate(), input.effectiveAt().toInstant());
             List<SaleLine> oldLines = sales.lines(saleId);
             Set<HairType> affectedTypes = typesOf(oldLines);
             inventory.lockTypes(affectedTypes);
@@ -440,8 +389,6 @@ class SaleService {
             sales.reconcileStatusAfterDeliveryChange(saleId, isCompleted(afterLines));
             ensureReservationsBacked(affectedTypes);
             Sale after = get(saleId);
-            SalePaymentService.requireWithinPayable(payments.totalActive(saleId),
-                SalePaymentService.payableTotal(after, afterLines));
             sales.addHistory(saleId, "DELIVERY_CORRECTED", actorId, input.reason(),
                 oldValues, snapshotMovementJson(after, afterLines,
                     sales.findDeliveryById(deliveryId).orElseThrow(),
@@ -470,8 +417,6 @@ class SaleService {
             sales.reconcileStatusAfterDeliveryChange(saleId, isCompleted(afterLines));
             ensureReservationsBacked(affectedTypes);
             Sale after = get(saleId);
-            SalePaymentService.requireWithinPayable(payments.totalActive(saleId),
-                SalePaymentService.payableTotal(after, afterLines));
             sales.addHistory(saleId, "DELIVERY_VOIDED", actorId, reason,
                 oldValues, snapshotMovementJson(after, afterLines,
                     sales.findDeliveryById(deliveryId).orElseThrow(), oldItems));
@@ -535,7 +480,7 @@ class SaleService {
             allocation.rebuild(types);
         } catch (StockAllocationService.AllocationProblem conflict) {
             throw problem(HttpStatus.CONFLICT, "HISTORICAL_STOCK_SHORTAGE",
-                "No se puede modificar la entrega porque dejaría un movimiento sin stock en su fecha real: "
+                "El cambio produciría un descuadre de inventario: "
                     + conflict.getMessage());
         }
     }
@@ -672,12 +617,26 @@ class SaleService {
         }
     }
 
+
+    private static void requireOperationDate(LocalDate date) {
+        if (date.isAfter(LocalDate.now(java.time.ZoneId.of("America/La_Paz")))) {
+            throw problem(HttpStatus.BAD_REQUEST, "INVALID_OPERATION_DATE", "La fecha de venta no puede ser futura.");
+        }
+    }
+
+    private static void requireMovementDate(LocalDate operationDate, Instant effectiveAt) {
+        if (effectiveAt.atZone(java.time.ZoneId.of("America/La_Paz")).toLocalDate().isBefore(operationDate)) {
+            throw problem(HttpStatus.BAD_REQUEST, "INVALID_OPERATION_DATE", "La fecha real de entrega no puede ser anterior a la fecha de venta.");
+        }
+    }
+
     private CreateInput validateCreate(CreateInput raw) {
         if (raw == null || raw.requestKey() == null || raw.operationDate() == null
             || raw.lines() == null || raw.lines().isEmpty() || raw.lines().size() > 100) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_SALE",
                 "Indica clave de solicitud, fecha y entre 1 y 100 líneas de venta.");
         }
+        requireOperationDate(raw.operationDate());
         String customer = raw.customerName() == null ? "" : raw.customerName().trim();
         if (customer.isEmpty() || customer.length() > 200) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_CUSTOMER",
@@ -709,6 +668,7 @@ class SaleService {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_SALE",
                 "Indica versión, fecha y entre 1 y 100 líneas de venta.");
         }
+        requireOperationDate(raw.operationDate());
         String customer = raw.customerName() == null ? "" : raw.customerName().trim();
         if (customer.isEmpty() || customer.length() > 200) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_CUSTOMER",
@@ -773,6 +733,14 @@ class SaleService {
                 "pricePerGram", line.pricePerGram()
             )).toList()
         ));
+    }
+
+    private String snapshotEditJson(Sale sale, List<SaleLine> lines) {
+        return json.writeValueAsString(Map.of(
+            "sale", json.readTree(snapshotJson(sale, lines)),
+            "deliveries", sales.deliveries(sale.id()).stream().map(delivery ->
+                json.readTree(snapshotMovementJson(sale, lines, delivery,
+                    sales.deliveryItems(delivery.id()))).get("delivery")).toList()));
     }
 
     private String snapshotMovementJson(Sale sale, List<SaleLine> lines,

@@ -4,13 +4,12 @@ import { ActivatedRoute } from '@angular/router';
 import { DemoStore, Fulfillment, HairCategory, HairLength, HairLine, OperationPayment, OperationPaymentMethod, OperationStatus, Order, businessTime, categoryLabel, dateLabel, downloadCsv, eventValue, eventWeight, fulfilledQuantity, fulfilledWeight, fulfillmentSummary, lineValue, modifiedLabel, money, movementAt, operationBalance, operationEvents, operationName, operationPaid, operationPayableTotal, operationValue, operationWeight, productName, remainingQuantity, todayLocal, unitPriceLabel, weight } from '../../data/demo-store';
 import { hasTwoDecimalPlaces, sumMoney } from '../../data/money';
 import { Icon } from '../../shared/icon/icon';
-import { OperationHistory } from '../../shared/operation-history/operation-history';
 
 type LineDraft = { category: HairCategory | ''; length: HairLength | ''; quantity: number; unitPrice: number };
 type SortKey = 'supplier' | 'value' | 'weight' | 'date' | 'status';
 const blankLine = (): LineDraft => ({ category: '', length: '', quantity: 0, unitPrice: 0 });
 
-@Component({ selector: 'app-orders', standalone: true, imports: [FormsModule, Icon, OperationHistory], templateUrl: './orders.html', styleUrls: ['./orders.css', '../../shared/operation.css'] })
+@Component({ selector: 'app-orders', standalone: true, imports: [FormsModule, Icon], templateUrl: './orders.html', styleUrls: ['./orders.css', '../../shared/operation.css'] })
 export class Orders {
   readonly store = inject(DemoStore);
   readonly categories = this.store.categories;

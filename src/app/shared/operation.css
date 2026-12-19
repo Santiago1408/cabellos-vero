@@ -85,3 +85,5 @@
 /* Use the same value hierarchy throughout the workspace. */
 .operation-total strong { font-size: var(--data-summary-size); font-weight: var(--data-value-weight); line-height: 1.25; overflow-wrap: anywhere; }
 .payment-balance strong, .payment-entry strong, .movement-entry > span, .line-subtotal { font-size: var(--data-detail-size); font-weight: var(--data-value-weight); line-height: 1.25; overflow-wrap: anywhere; }
+
+.purchase-add-line { align-self: stretch; justify-content: center; }

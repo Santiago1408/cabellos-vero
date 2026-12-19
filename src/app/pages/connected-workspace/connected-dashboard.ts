@@ -14,7 +14,7 @@ type StockRow = { physicalStock: number };
   selector: 'app-connected-dashboard', standalone: true,
   imports: [Icon],
   templateUrl: './connected-dashboard.html',
-  styleUrls: ['./connected-dashboard.css', '../dashboard/dashboard.css'],
+  styleUrl: './connected-dashboard.css',
 })
 export class ConnectedDashboard implements OnInit {
   private readonly api = inject(ApiClient);
@@ -57,9 +57,11 @@ export class ConnectedDashboard implements OnInit {
   }
   money(value: number): string { return `${new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} Bs.`; }
   weight(value: number): string { return `${new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} g`; }
-  month(value: string): string {
+  readonly chartTicks = computed(() => Array.from({ length: 5 }, (_, index) =>
+    new Intl.NumberFormat('es-BO', { notation: 'compact', maximumFractionDigits: 1 }).format(this.maximum() * (4 - index) / 4)));
+  month(value: string, format: 'short' | 'long' = 'short'): string {
     const [year, month] = value.split('-').map(Number);
-    return new Intl.DateTimeFormat('es-BO', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
+    return new Intl.DateTimeFormat('es-BO', { month: format, ...(format === 'long' ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
   }
   height(value: number): number { return value / this.maximum() * 100; }
 }

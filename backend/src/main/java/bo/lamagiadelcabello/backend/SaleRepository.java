@@ -170,8 +170,52 @@ class SaleRepository {
     }
 
     void deleteLine(UUID id) {
+        jdbc.update("DELETE FROM sale_delivery_line WHERE sale_line_id = ?", id);
         jdbc.update("DELETE FROM sale_line WHERE id = ?", id);
     }
+
+    void reconcileDeliveredLine(UUID lineId, BigDecimal delivered, BigDecimal deliveredFinal,
+                                UUID fallbackDelivery) {
+        var items = jdbc.query("""
+            SELECT i.id, i.weight, i.final_weight
+            FROM sale_delivery_line i JOIN sale_delivery d ON d.id = i.delivery_id
+            WHERE i.sale_line_id = ? AND d.voided_at IS NULL
+            ORDER BY d.effective_at, d.recorded_at, d.id, i.id
+            """, (r, n) -> new DeliveredPart((UUID) r.getObject("id"), r.getBigDecimal("weight"),
+                r.getBigDecimal("final_weight")), lineId);
+        if (items.isEmpty() && delivered.signum() > 0) {
+            Delivery delivery = findDeliveryById(fallbackDelivery).orElseThrow();
+            addDeliveryLine(UUID.randomUUID(), delivery.id(), delivery.saleId(), lineId,
+                delivered, deliveredFinal);
+            return;
+        }
+        var weights = MovementWeights.resize(items.stream().map(DeliveredPart::weight).toList(), delivered);
+        var kept = new java.util.ArrayList<Integer>();
+        var originalExtras = new java.util.ArrayList<BigDecimal>();
+        for (int i = 0; i < items.size(); i++) {
+            if (weights.get(i).signum() == 0) {
+                jdbc.update("DELETE FROM sale_delivery_line WHERE id = ?", items.get(i).id());
+            } else {
+                kept.add(i);
+                originalExtras.add(items.get(i).finalWeight().subtract(items.get(i).weight()));
+            }
+        }
+        var extras = MovementWeights.resize(originalExtras, deliveredFinal.subtract(delivered));
+        for (int k = 0; k < kept.size(); k++) {
+            int i = kept.get(k);
+            updateDeliveryItem(items.get(i).id(), weights.get(i), weights.get(i).add(extras.get(k)));
+        }
+    }
+
+    void voidEmptyDeliveries(UUID saleId) {
+        jdbc.update("""
+            UPDATE sale_delivery d SET voided_at = now()
+            WHERE d.sale_id = ? AND d.voided_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM sale_delivery_line i WHERE i.delivery_id = d.id)
+            """, saleId);
+    }
+
+    private record DeliveredPart(UUID id, BigDecimal weight, BigDecimal finalWeight) {}
 
     void touch(UUID saleId) {
         jdbc.update("""

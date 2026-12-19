@@ -59,6 +59,11 @@ class DebtController {
         return detailOf(debts.edit(id, input == null ? null : input.toService(), actorId(authentication)));
     }
 
+    @PostMapping("/{id}/void")
+    Detail voidDebt(@PathVariable UUID id, @RequestBody VoidRequest input, Authentication authentication) {
+        return detailOf(debts.voidDebt(id, input == null ? null : input.toService(), actorId(authentication)));
+    }
+
     @PostMapping("/{id}/payments")
     Detail recordPayment(@PathVariable UUID id, @RequestBody CreatePaymentRequest input,
                          Authentication authentication) {
@@ -88,9 +93,9 @@ class DebtController {
     private Summary summary(Debt debt) {
         BigDecimal paid = debts.paid(debt.id());
         return new Summary(debt.id(), debt.party(), debt.phone(), debt.kind(), debt.total(),
-            paid, debt.total().subtract(paid), debt.openedOn(), debt.dueOn(),
+            paid, debt.voidedAt() == null ? debt.total().subtract(paid) : BigDecimal.ZERO.setScale(2), debt.openedOn(), debt.dueOn(),
             debt.notes(), debts.state(debt, paid), debt.createdAt(), debt.updatedAt(),
-            debt.version());
+            debt.version(), debt.voidedAt());
     }
 
     private Detail detailOf(Debt debt) {
@@ -152,7 +157,7 @@ class DebtController {
     record Summary(UUID id, String party, String phone, String kind, BigDecimal total,
                    BigDecimal paid, BigDecimal balance, LocalDate openedOn, LocalDate dueOn,
                    String notes, String status, Instant createdAt, Instant updatedAt,
-                   long version) {}
+                   long version, Instant voidedAt) {}
 
     record PaymentView(UUID id, LocalDate paidOn, BigDecimal amount, String note,
                        Instant recordedAt, Instant updatedAt, Instant voidedAt) {

@@ -49,15 +49,15 @@
       </div>
       <form class="modal-form" (ngSubmit)="save()">
         <label class="field-label"
-          >Nombre<input class="field-input" name="name" [(ngModel)]="name" required /></label
+          ><span>Nombre <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="name" [(ngModel)]="name" required /></label
         ><label class="field-label"
-          >Dirección<input
+          ><span>Dirección <span class="required-mark" aria-hidden="true">*</span></span><input
             class="field-input"
             name="address"
             [(ngModel)]="address"
             required /></label
         ><label class="field-label"
-          >Teléfono<input class="field-input" name="phone" [(ngModel)]="phone" required
+          ><span>Teléfono <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="phone" [(ngModel)]="phone" required
         /></label>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" (click)="editing.set(false)">

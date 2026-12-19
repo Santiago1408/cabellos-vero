@@ -607,3 +607,51 @@ textarea.field-input { height: auto; min-height: 88px; padding: 12px; resize: ve
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+
+/* Inventory and transaction records share the same reading order on touch layouts. */
+@media (max-width: 1200px) {
+  .record-list tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    align-items: stretch;
+  }
+  .record-list tr:has(.mobile-title) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: "title value" "meta value";
+    align-content: center;
+    align-items: start;
+    gap: 4px 12px;
+    padding: 14px 16px;
+  }
+  .record-list tr:has(.mobile-status) {
+    grid-template-areas: "title status" "meta value";
+    row-gap: 9px;
+  }
+  .record-list tr:has(.empty-table) { grid-column: 1 / -1; }
+  .record-list td.mobile-title { grid-area: title; font-weight: 700; }
+  .record-list td.mobile-title .table-primary { font-size: 16px; }
+  .record-list td.mobile-status { grid-area: status; margin: 0; justify-self: end; }
+  .record-list td.mobile-meta { grid-area: meta; align-self: end; font-size: 13px; overflow-wrap: anywhere; }
+  .record-list td.mobile-value {
+    grid-area: value;
+    align-self: end;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    text-align: right;
+    font-size: clamp(18px, 2vw, 22px);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .record-list td:is(.mobile-meta, .mobile-value)[data-label]::before {
+    margin-bottom: 2px;
+    color: #626262;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+.required-mark {
+  color: #c62828;
+  font-weight: 750;
+}

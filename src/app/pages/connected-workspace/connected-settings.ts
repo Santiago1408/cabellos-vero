@@ -1,4 +1,3 @@
-import { DatePipe, KeyValuePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +8,7 @@ import { Theme } from '../../data/theme';
 
 @Component({
   selector: 'app-connected-settings', standalone: true,
-  imports: [FormsModule, DatePipe, KeyValuePipe],
+  imports: [FormsModule],
   templateUrl: './connected-settings.html',
   styleUrls: ['./connected-settings.css', '../settings/settings.css'],
 })
@@ -38,7 +37,6 @@ export class ConnectedSettings implements OnInit {
   ngOnInit(): void {
     this.adminFullName = this.session.account()?.displayName ?? '';
     this.primaryColor = this.theme.primaryColor();
-    if (this.session.account()?.role === 'ADMIN') void this.loadBackup();
   }
   async saveColor(): Promise<void> {
     if (this.busy() || this.session.account()?.role !== 'ADMIN') return;

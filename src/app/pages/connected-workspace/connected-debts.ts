@@ -1,4 +1,4 @@
-import { DatePipe, JsonPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +14,7 @@ const empty = (): DebtDraft => ({ party: '', phone: '', kind: 'RECEIVABLE', tota
 
 @Component({
   selector: 'app-connected-debts', standalone: true,
-  imports: [FormsModule, DatePipe, JsonPipe, Icon],
+  imports: [FormsModule, DatePipe, Icon],
   templateUrl: './connected-debts.html',
   styleUrls: ['./connected-debts.css', '../debts/debts.css', '../../shared/operation.css'],
 })
@@ -51,6 +51,8 @@ export class ConnectedDebts implements OnInit {
   readonly paymentOpen = signal(false);
   readonly voidingPayment = signal<string | null>(null);
   voidReason = '';
+  readonly voidingDebt = signal(false);
+  debtVoidReason = '';
   private createKey = crypto.randomUUID();
   private editingVersion: number | null = null;
   private editingPaid = 0;
@@ -66,7 +68,7 @@ export class ConnectedDebts implements OnInit {
   sortIndicator(key: SortKey): string { return this.sortKey() === key ? this.direction() === 1 ? '↑' : '↓' : ''; }
   sortAria(key: SortKey): 'ascending' | 'descending' | 'none' { return this.sortKey() === key ? this.direction() === 1 ? 'ascending' : 'descending' : 'none'; }
   setMobileSort(value: string): void { const [key, direction] = value.split(':'); this.sortKey.set(key as SortKey); this.direction.set(direction === 'desc' ? -1 : 1); this.page.set(1); }
-  statusLabel(status: DebtSummary['status']): string { return { PAID: 'Pagada', OVERDUE: 'Vencida', PARTIAL: 'Parcial', PENDING: 'Pendiente' }[status]; }
+  statusLabel(status: DebtSummary['status']): string { return { PAID: 'Pagada', OVERDUE: 'Vencida', PARTIAL: 'Parcial', PENDING: 'Pendiente', CANCELED: 'Anulada' }[status]; }
   kindLabel(kind: DebtSummary['kind']): string { return kind === 'RECEIVABLE' ? 'Por cobrar' : 'Por pagar'; }
   money(value: number): string { return `${new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} Bs.`; }
 
@@ -92,7 +94,7 @@ export class ConnectedDebts implements OnInit {
     finally { this.busy.set(false); }
   }
   async openDetail(id: string): Promise<void> {
-    this.detailError.set(''); this.paymentOpen.set(false);
+    this.detailError.set(''); this.paymentOpen.set(false); this.voidingDebt.set(false); this.voidingPayment.set(null); this.debtVoidReason = '';
     try { this.detail.set(await this.api.get<DebtDetail>(`/api/debts/${id}`)); }
     catch (error) { this.error.set(this.errorMessage(error)); }
   }
@@ -122,6 +124,33 @@ export class ConnectedDebts implements OnInit {
     try {
       this.detail.set(await this.api.write<DebtDetail>('POST', `/api/debts/${debt.id}/payments/${paymentId}/void`, { expectedVersion: debt.version, reason: this.voidReason.trim() }));
       this.voidingPayment.set(null); this.voidReason = ''; await this.load(); this.message.set('Abono anulado.');
+    } catch (error) { this.detailError.set(this.errorMessage(error)); }
+    finally { this.busy.set(false); }
+  }
+  beginVoidDebt(): void {
+    this.paymentOpen.set(false);
+    this.voidingPayment.set(null);
+    this.detailError.set('');
+    this.debtVoidReason = '';
+    this.voidingDebt.set(true);
+  }
+  async voidDebt(): Promise<void> {
+    const debt = this.detail()?.debt;
+    if (!debt || this.busy() || debt.status === 'CANCELED') return;
+    if (!this.debtVoidReason.trim()) {
+      this.detailError.set('Explica el motivo de la anulación.');
+      return;
+    }
+    this.busy.set(true); this.detailError.set('');
+    try {
+      const result = await this.api.write<DebtDetail>('POST', `/api/debts/${debt.id}/void`, {
+        expectedVersion: debt.version, reason: this.debtVoidReason.trim(),
+      });
+      this.detail.set(result);
+      this.voidingDebt.set(false);
+      this.debtVoidReason = '';
+      await this.load();
+      this.message.set('Deuda anulada.');
     } catch (error) { this.detailError.set(this.errorMessage(error)); }
     finally { this.busy.set(false); }
   }

@@ -15,9 +15,6 @@ export type PurchaseSummary = {
   receivedWeight: number;
   agreedTotal: number;
   receivedValue: number;
-  payableTotal: number;
-  paidTotal: number;
-  balance: number;
 };
 
 export type PurchaseLine = {
@@ -41,17 +38,6 @@ export type PurchaseReceipt = {
   items: { id: string; lineId: string; weight: number }[];
 };
 
-export type PurchasePayment = {
-  id: string;
-  paymentDate: string;
-  amount: number;
-  method: 'CASH' | 'QR' | 'TRANSFER' | 'OTHER';
-  reference: string;
-  recordedAt: string;
-  updatedAt: string | null;
-  voidedAt: string | null;
-};
-
 export type PurchaseHistory = {
   id: number;
   changedAt: string;
@@ -66,6 +52,5 @@ export type PurchaseDetail = {
   summary: PurchaseSummary;
   lines: PurchaseLine[];
   receipts: PurchaseReceipt[];
-  payments: PurchasePayment[];
   history: PurchaseHistory[];
 };

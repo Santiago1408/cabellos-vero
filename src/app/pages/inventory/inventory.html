@@ -50,7 +50,7 @@
     </select>
   </label>
   <div class="table-scroll">
-    <table class="mobile-list-table mobile-card-list inventory-list">
+    <table class="mobile-list-table mobile-card-list record-list inventory-list">
       <thead>
         <tr>
           <th [attr.aria-sort]="sortAria('category')"><button type="button" class="sort-heading" (click)="sortBy('category')">Categoría <span aria-hidden="true">{{ sortIndicator('category') }}</span></button></th>
@@ -111,7 +111,7 @@
   </label>
   <div class="table-scroll">
     @if (pendingTab() === 'purchases') {
-      <table class="mobile-list-table pending-list">
+      <table class="mobile-list-table record-list pending-list">
         <thead><tr>
           <th [attr.aria-sort]="pendingSortAria('party')"><button type="button" class="sort-heading" (click)="sortPendingBy('party')">Compra <span aria-hidden="true">{{ pendingSortIndicator('party') }}</span></button></th>
           <th [attr.aria-sort]="pendingSortAria('category')"><button type="button" class="sort-heading" (click)="sortPendingBy('category')">Calidad <span aria-hidden="true">{{ pendingSortIndicator('category') }}</span></button></th>
@@ -131,7 +131,7 @@
         </tbody>
       </table>
     } @else {
-      <table class="mobile-list-table pending-list">
+      <table class="mobile-list-table record-list pending-list">
         <thead><tr>
           <th [attr.aria-sort]="pendingSortAria('party')"><button type="button" class="sort-heading" (click)="sortPendingBy('party')">Reserva <span aria-hidden="true">{{ pendingSortIndicator('party') }}</span></button></th>
           <th [attr.aria-sort]="pendingSortAria('category')"><button type="button" class="sort-heading" (click)="sortPendingBy('category')">Calidad <span aria-hidden="true">{{ pendingSortIndicator('category') }}</span></button></th>
@@ -166,7 +166,7 @@
           <div>
             <h3>Categorías</h3>
             <form class="type-add" (ngSubmit)="addCategory()">
-              <label class="field-label">Nueva categoría<input class="field-input" name="newCategory" [(ngModel)]="newCategory" placeholder="Ej. ondulado" /></label>
+              <label class="field-label"><span>Nueva categoría <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="newCategory" [(ngModel)]="newCategory" placeholder="Ej. ondulado" /></label>
               <button type="submit" class="btn btn-primary">Agregar</button>
             </form>
             <ul class="type-list">
@@ -178,7 +178,7 @@
           <div>
             <h3>Longitudes</h3>
             <form class="type-add" (ngSubmit)="addLength()">
-              <label class="field-label">Nueva longitud (cm)<input class="field-input" type="number" min="1" step="1" name="newLength" [(ngModel)]="newLength" placeholder="Ej. 75" /></label>
+              <label class="field-label"><span>Nueva longitud (cm) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="number" min="1" step="1" name="newLength" [(ngModel)]="newLength" placeholder="Ej. 75" /></label>
               <button type="submit" class="btn btn-primary">Agregar</button>
             </form>
             <ul class="type-list">

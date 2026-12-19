@@ -186,6 +186,11 @@ class RestoreService {
             }
             for (Row row : file.rows().getOrDefault(table, List.of())) {
                 Set<String> expected = new HashSet<>(columns);
+                if (table.equals("cash_debt") && ((Number) file.manifest().get("version")).intValue() < 10) expected.remove("voided_at");
+                if(((Number) file.manifest().get("version")).intValue()<9) {
+                    if(table.equals("branch"))expected.remove("color");
+                    if(table.equals("branch_sale"))expected.remove("price_per_kg");
+                }
                 if (table.equals("app_user") && ((Number) file.manifest().get("version")).intValue()<8) expected.remove("deleted_at");
                 if (table.equals("stock_lot") &&
                     Integer.valueOf(3).equals(file.manifest().get("version"))) {
@@ -209,6 +214,9 @@ class RestoreService {
     }
 
     private String legacySaleWeights(String table, Row row) {
+        if(table.equals("branch") && !row.values().containsKey("color")) {
+            var values=new LinkedHashMap<>(row.values());values.put("color","#2563eb");return json.writeValueAsString(values);
+        }
         if (!table.equals("sale_line") && !table.equals("sale_delivery_line")) return row.data();
         if (row.values().containsKey("final_weight")) return row.data();
         Map<String, Object> values = new LinkedHashMap<>(row.values());
@@ -312,11 +320,11 @@ class RestoreService {
             SELECT count(*) FROM cash_debt d
             LEFT JOIN (SELECT debt_id, SUM(amount) AS paid FROM cash_debt_payment
                 WHERE voided_at IS NULL GROUP BY debt_id) p ON p.debt_id = d.id
-            WHERE COALESCE(p.paid, 0) > d.total
+            WHERE COALESCE(p.paid, 0) > d.total OR (d.voided_at IS NOT NULL AND COALESCE(p.paid, 0) > 0)
             """, Long.class);
         if (excessDebts != null && excessDebts > 0) {
             throw problem(HttpStatus.BAD_REQUEST,
-                "Hay deudas cuyos abonos vigentes superan el importe original.");
+                "Hay deudas cuyos abonos vigentes superan el importe original o están anuladas.");
         }
         Long invalidLots = jdbc.queryForObject("""
             SELECT count(*) FROM stock_lot l
@@ -350,62 +358,6 @@ class RestoreService {
         if (voidedAllocations != null && voidedAllocations > 0) {
             throw problem(HttpStatus.BAD_REQUEST,
                 "El respaldo asigna cabello de movimientos anulados.");
-        }
-        Long excessPurchasePayments = jdbc.queryForObject("""
-            WITH received AS (
-                SELECT item.purchase_line_id, SUM(item.weight) AS weight
-                FROM purchase_receipt_line item
-                JOIN purchase_receipt receipt ON receipt.id = item.receipt_id
-                WHERE receipt.voided_at IS NULL GROUP BY item.purchase_line_id
-            ), payable AS (
-                SELECT line.purchase_id,
-                    SUM(ROUND((CASE WHEN operation.status = 'CANCELED'
-                        THEN COALESCE(received.weight, 0) ELSE line.agreed_weight END)
-                        * line.price_per_gram, 2)) AS total
-                FROM purchase_line line
-                JOIN purchase_order operation ON operation.id = line.purchase_id
-                LEFT JOIN received ON received.purchase_line_id = line.id
-                GROUP BY line.purchase_id
-            ), paid AS (
-                SELECT purchase_id, SUM(amount) AS total FROM purchase_payment
-                WHERE voided_at IS NULL GROUP BY purchase_id
-            )
-            SELECT count(*) FROM purchase_order operation
-            LEFT JOIN payable ON payable.purchase_id = operation.id
-            LEFT JOIN paid ON paid.purchase_id = operation.id
-            WHERE COALESCE(paid.total, 0) > COALESCE(payable.total, 0)
-            """, Long.class);
-        if (excessPurchasePayments != null && excessPurchasePayments > 0) {
-            throw problem(HttpStatus.BAD_REQUEST,
-                "Hay compras con pagos superiores a su importe exigible.");
-        }
-        Long excessSalePayments = jdbc.queryForObject("""
-            WITH delivered AS (
-                SELECT item.sale_line_id, SUM(item.final_weight) AS weight
-                FROM sale_delivery_line item
-                JOIN sale_delivery delivery ON delivery.id = item.delivery_id
-                WHERE delivery.voided_at IS NULL GROUP BY item.sale_line_id
-            ), payable AS (
-                SELECT line.sale_id,
-                    SUM(ROUND((CASE WHEN operation.status = 'CANCELED'
-                        THEN COALESCE(delivered.weight, 0) ELSE line.final_weight END)
-                        * line.price_per_gram, 2)) AS total
-                FROM sale_line line
-                JOIN sale_order operation ON operation.id = line.sale_id
-                LEFT JOIN delivered ON delivered.sale_line_id = line.id
-                GROUP BY line.sale_id
-            ), paid AS (
-                SELECT sale_id, SUM(amount) AS total FROM sale_payment
-                WHERE voided_at IS NULL GROUP BY sale_id
-            )
-            SELECT count(*) FROM sale_order operation
-            LEFT JOIN payable ON payable.sale_id = operation.id
-            LEFT JOIN paid ON paid.sale_id = operation.id
-            WHERE COALESCE(paid.total, 0) > COALESCE(payable.total, 0)
-            """, Long.class);
-        if (excessSalePayments != null && excessSalePayments > 0) {
-            throw problem(HttpStatus.BAD_REQUEST,
-                "Hay ventas con cobros superiores a su importe exigible.");
         }
         Long excessivePurchaseReceipts = jdbc.queryForObject("""
             SELECT count(*) FROM purchase_line line

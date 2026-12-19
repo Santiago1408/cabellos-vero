@@ -37,21 +37,19 @@ class PurchaseService {
     private final PurchaseRepository purchases;
     private final SupplierRepository suppliers;
     private final CatalogRepository catalog;
-    private final PurchasePaymentRepository payments;
     private final SaleInventoryRepository inventory;
     private final StockAllocationService allocation;
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
 
     PurchaseService(PurchaseRepository purchases, SupplierRepository suppliers,
-                    CatalogRepository catalog, PurchasePaymentRepository payments,
+                    CatalogRepository catalog,
                     SaleInventoryRepository inventory, StockAllocationService allocation,
                     TransactionTemplate transactions,
                     ObjectMapper json) {
         this.purchases = purchases;
         this.suppliers = suppliers;
         this.catalog = catalog;
-        this.payments = payments;
         this.inventory = inventory;
         this.allocation = allocation;
         this.transactions = transactions;
@@ -140,14 +138,12 @@ class PurchaseService {
         EditInput input = validateEdit(raw);
         try {
             return transactions.execute(status -> {
-                Purchase before = purchases.findByIdForUpdate(purchaseId)
-                    .orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "Compra no encontrada."));
-                if (before.version() != input.expectedVersion()) {
-                    throw problem(HttpStatus.CONFLICT,
-                        "La compra cambió desde que la abriste. Recarga el detalle antes de editar.");
-                }
+                Purchase before = lockedPurchaseAtVersion(purchaseId, input.expectedVersion());
                 if (before.status().equals("CANCELED")) {
                     throw problem(HttpStatus.CONFLICT, "No se puede editar una compra anulada.");
+                }
+                for (var movement : purchases.receipts(purchaseId)) {
+                    if (movement.voidedAt() == null) requireMovementDate(input.operationDate(), movement.effectiveAt());
                 }
                 if (suppliers.findById(input.supplierId()).isEmpty()) {
                     throw problem(HttpStatus.BAD_REQUEST, "El proveedor seleccionado no existe.");
@@ -156,96 +152,59 @@ class PurchaseService {
                     .map(CatalogRepository.Category::code).collect(java.util.stream.Collectors.toSet());
                 Set<Integer> lengths = catalog.lengths().stream()
                     .map(CatalogRepository.Length::centimeters).collect(java.util.stream.Collectors.toSet());
-                for (EditLineInput line : input.lines()) {
-                    if (!categories.contains(line.categoryCode()) || !lengths.contains(line.lengthCm())) {
-                        throw problem(HttpStatus.BAD_REQUEST,
-                            "Alguna categoría o longitud seleccionada ya no existe.");
-                    }
-                }
-
                 List<PurchaseLine> oldLines = purchases.lines(purchaseId);
-                Set<HairType> affectedTypes = typesOf(oldLines);
-                for (EditLineInput line : input.lines()) {
-                    affectedTypes.add(new HairType(line.categoryCode(), line.lengthCm()));
-                }
-                inventory.lockTypes(affectedTypes);
                 Map<UUID, PurchaseLine> oldById = new HashMap<>();
-                for (PurchaseLine line : oldLines) oldById.put(line.id(), line);
+                oldLines.forEach(line -> oldById.put(line.id(), line));
+                Set<HairType> affected = typesOf(oldLines);
                 Set<UUID> suppliedIds = new HashSet<>();
-                for (EditLineInput line : input.lines()) {
-                    if (line.id() != null && !suppliedIds.add(line.id())) {
-                        throw problem(HttpStatus.BAD_REQUEST, "Una línea aparece más de una vez.");
-                    }
-                    if (line.id() != null && !oldById.containsKey(line.id())) {
-                        throw problem(HttpStatus.BAD_REQUEST, "Una línea no pertenece a esta compra.");
-                    }
-                }
-
                 boolean changed = !before.supplierId().equals(input.supplierId())
                     || !before.operationDate().equals(input.operationDate());
-                String oldValues = snapshotJson(before, oldLines);
-                for (PurchaseLine old : oldLines) {
-                    if (suppliedIds.contains(old.id())) continue;
-                    if (old.receivedWeight().signum() > 0 || before.status().equals("CONFIRMED")) {
-                        throw problem(HttpStatus.CONFLICT,
-                            "No puedes quitar una línea que ya recibió cabello.");
-                    }
-                    purchases.deleteLine(old.id());
-                    changed = true;
-                }
-
                 for (EditLineInput line : input.lines()) {
-                    if (line.id() == null) {
-                        if (before.status().equals("CONFIRMED")) {
-                            throw problem(HttpStatus.CONFLICT,
-                                "No puedes agregar líneas a una compra confirmada.");
-                        }
-                        purchases.addLine(UUID.randomUUID(), purchaseId, line.categoryCode(),
-                            line.lengthCm(), line.weight(), line.pricePerGram());
-                        changed = true;
-                        continue;
+                    if (!categories.contains(line.categoryCode()) || !lengths.contains(line.lengthCm())) {
+                        throw problem(HttpStatus.BAD_REQUEST, "Alguna categoría o longitud seleccionada ya no existe.");
                     }
+                    if (line.id() != null && (!suppliedIds.add(line.id()) || !oldById.containsKey(line.id()))) {
+                        throw problem(HttpStatus.BAD_REQUEST, "Una línea está duplicada o no pertenece a esta compra.");
+                    }
+                    affected.add(new HairType(line.categoryCode(), line.lengthCm()));
                     PurchaseLine old = oldById.get(line.id());
-                    if (line.weight().compareTo(old.receivedWeight()) < 0) {
-                        throw problem(HttpStatus.CONFLICT,
-                            "No puedes reducir " + old.categoryName() + " " + old.lengthCm()
-                                + " cm por debajo de " + old.receivedWeight() + " g ya recibidos.");
-                    }
-                    boolean typeChanged = !old.categoryCode().equals(line.categoryCode())
-                        || old.lengthCm() != line.lengthCm();
-                    if (typeChanged && old.receivedWeight().signum() > 0) {
-                        throw problem(HttpStatus.CONFLICT,
-                            "No puedes cambiar el tipo de cabello de una línea ya recibida.");
-                    }
-                    if (before.status().equals("CONFIRMED")
-                        && line.weight().compareTo(old.agreedWeight()) != 0) {
-                        throw problem(HttpStatus.CONFLICT,
-                            "No puedes cambiar la cantidad completada de una compra confirmada.");
-                    }
-                    boolean priceChanged = line.pricePerGram().compareTo(old.pricePerGram()) != 0;
-                    boolean lineChanged = typeChanged || priceChanged
-                        || line.weight().compareTo(old.agreedWeight()) != 0;
-                    if (!lineChanged) continue;
-                    purchases.updateLine(line.id(), line.categoryCode(), line.lengthCm(),
+                    changed |= old == null || !old.categoryCode().equals(line.categoryCode())
+                        || old.lengthCm() != line.lengthCm() || old.agreedWeight().compareTo(line.weight()) != 0
+                        || old.pricePerGram().compareTo(line.pricePerGram()) != 0;
+                }
+                changed |= suppliedIds.size() != oldLines.size();
+                if (!changed) throw problem(HttpStatus.BAD_REQUEST, "No hay cambios en la compra.");
+                inventory.lockTypes(affected);
+                String oldValues = snapshotEditJson(before, oldLines);
+                UUID lastReceipt = purchases.receipts(purchaseId).stream().filter(r -> r.voidedAt() == null)
+                    .reduce((a, b) -> b).map(Receipt::id).orElse(null);
+                // Se eliminan y recalculan consumos en esta transacción; un descuadre revierte todo.
+                allocation.clear(affected);
+                for (PurchaseLine old : oldLines) {
+                    if (!suppliedIds.contains(old.id())) purchases.deleteLine(old.id());
+                }
+                for (EditLineInput line : input.lines()) {
+                    PurchaseLine old = oldById.get(line.id());
+                    UUID id = old == null ? UUID.randomUUID() : old.id();
+                    if (old == null) purchases.addLine(id, purchaseId, line.categoryCode(), line.lengthCm(),
                         line.weight(), line.pricePerGram());
-                    if (priceChanged) purchases.updateLotCost(line.id(), line.pricePerGram());
-                    changed = true;
+                    else purchases.updateLine(id, line.categoryCode(), line.lengthCm(), line.weight(), line.pricePerGram());
+                    BigDecimal received = old == null
+                        ? (before.status().equals("CONFIRMED") ? line.weight() : BigDecimal.ZERO)
+                        : (old.receivedWeight().compareTo(old.agreedWeight()) == 0 ? line.weight()
+                            : old.receivedWeight().min(line.weight()));
+                    purchases.reconcileReceivedLine(id, line.categoryCode(), line.lengthCm(),
+                        line.pricePerGram(), received, lastReceipt);
                 }
-                if (!changed) {
-                    throw problem(HttpStatus.BAD_REQUEST, "No hay cambios en la compra.");
-                }
+                purchases.voidEmptyReceipts(purchaseId);
                 purchases.updateHeader(purchaseId, input.supplierId(), input.operationDate());
+                rebuildAllocations(affected);
                 List<PurchaseLine> afterLines = purchases.lines(purchaseId);
-                ensureReservationsBacked(affectedTypes);
-                PurchasePaymentService.requireWithinPayable(payments.totalActive(purchaseId),
-                    PurchasePaymentService.payableTotal(before, afterLines));
-                boolean completed = afterLines.stream()
-                    .allMatch(line -> line.receivedWeight().compareTo(line.agreedWeight()) == 0);
-                if (before.status().equals("PENDING") && completed) purchases.confirm(purchaseId);
-                else purchases.touch(purchaseId);
+                purchases.reconcileStatusAfterReceiptChange(purchaseId, isCompleted(afterLines));
+                ensureReservationsBacked(affected);
                 Purchase after = get(purchaseId);
                 purchases.addHistory(purchaseId, "PURCHASE_UPDATED", actorId, input.reason(),
-                    oldValues, snapshotJson(after, afterLines));
+                    oldValues, snapshotEditJson(after, afterLines));
                 return after;
             });
         } catch (DataIntegrityViolationException conflict) {
@@ -260,6 +219,7 @@ class PurchaseService {
         return transactions.execute(status -> {
             Purchase before = lockedPurchaseAtVersion(purchaseId, input.expectedVersion());
             Receipt receipt = activeReceipt(purchaseId, receiptId);
+            requireMovementDate(before.operationDate(), input.effectiveAt().toInstant());
             List<PurchaseLine> oldLines = purchases.lines(purchaseId);
             Set<HairType> affectedTypes = typesOf(oldLines);
             inventory.lockTypes(affectedTypes);
@@ -313,8 +273,6 @@ class PurchaseService {
             purchases.reconcileStatusAfterReceiptChange(purchaseId, isCompleted(afterLines));
             ensureReservationsBacked(affectedTypes);
             Purchase after = get(purchaseId);
-            PurchasePaymentService.requireWithinPayable(payments.totalActive(purchaseId),
-                PurchasePaymentService.payableTotal(after, afterLines));
             purchases.addHistory(purchaseId, "RECEIPT_CORRECTED", actorId, input.reason(),
                 oldValues, snapshotMovementJson(after, afterLines,
                     purchases.findReceiptById(receiptId).orElseThrow(), purchases.receiptItems(receiptId)));
@@ -351,8 +309,6 @@ class PurchaseService {
             purchases.reconcileStatusAfterReceiptChange(purchaseId, isCompleted(afterLines));
             ensureReservationsBacked(affectedTypes);
             Purchase after = get(purchaseId);
-            PurchasePaymentService.requireWithinPayable(payments.totalActive(purchaseId),
-                PurchasePaymentService.payableTotal(after, afterLines));
             purchases.addHistory(purchaseId, "RECEIPT_VOIDED", actorId, reason,
                 oldValues, snapshotMovementJson(after, afterLines,
                     purchases.findReceiptById(receiptId).orElseThrow(), oldItems));
@@ -375,8 +331,6 @@ class PurchaseService {
             purchases.cancel(purchaseId);
             ensureReservationsBacked(affectedTypes);
             Purchase after = get(purchaseId);
-            PurchasePaymentService.requireWithinPayable(payments.totalActive(purchaseId),
-                PurchasePaymentService.payableTotal(after, lines));
             purchases.addHistory(purchaseId, "PURCHASE_CANCELED", actorId, reason,
                 oldValues, snapshotJson(after, lines));
             return after;
@@ -394,6 +348,7 @@ class PurchaseService {
             throw problem(HttpStatus.CONFLICT, "Esta compra ya no tiene recepciones pendientes.");
         }
 
+        requireMovementDate(before.operationDate(), input.effectiveAt().toInstant());
         List<PurchaseLine> lines = purchases.lines(purchaseId);
         inventory.lockTypes(typesOf(lines));
         Map<UUID, PurchaseLine> byId = lines.stream().collect(
@@ -486,7 +441,7 @@ class PurchaseService {
             allocation.rebuild(types);
         } catch (StockAllocationService.AllocationProblem conflict) {
             throw problem(HttpStatus.CONFLICT,
-                "No se puede modificar la recepción porque dejaría una entrega sin stock en su fecha real: "
+                "El cambio produciría un descuadre de inventario: "
                     + conflict.getMessage());
         }
     }
@@ -505,6 +460,19 @@ class PurchaseService {
         return get(purchaseId);
     }
 
+
+    private static void requireOperationDate(LocalDate date) {
+        if (date.isAfter(LocalDate.now(java.time.ZoneId.of("America/La_Paz")))) {
+            throw problem(HttpStatus.BAD_REQUEST, "La fecha de compra no puede ser futura.");
+        }
+    }
+
+    private static void requireMovementDate(LocalDate operationDate, Instant effectiveAt) {
+        if (effectiveAt.atZone(java.time.ZoneId.of("America/La_Paz")).toLocalDate().isBefore(operationDate)) {
+            throw problem(HttpStatus.BAD_REQUEST, "La fecha real de recepción no puede ser anterior a la fecha de compra.");
+        }
+    }
+
     private CreateInput validateCreate(CreateInput raw) {
         if (raw == null || raw.requestKey() == null || raw.supplierId() == null
             || raw.operationDate() == null || raw.lines() == null
@@ -512,6 +480,7 @@ class PurchaseService {
             throw problem(HttpStatus.BAD_REQUEST,
                 "Indica clave de solicitud, proveedor, fecha y entre 1 y 100 líneas de compra.");
         }
+        requireOperationDate(raw.operationDate());
         if (raw.receiveNow() != (raw.effectiveAt() != null)) {
             throw problem(HttpStatus.BAD_REQUEST,
                 "Indica fecha y hora real de recepción solo cuando recibes toda la compra ahora.");
@@ -556,6 +525,7 @@ class PurchaseService {
             throw problem(HttpStatus.BAD_REQUEST,
                 "Indica versión, proveedor, fecha y entre 1 y 100 líneas de compra.");
         }
+        requireOperationDate(raw.operationDate());
         String reason = validateReason(raw.reason());
         List<EditLineInput> lines = raw.lines().stream().map(line -> {
             if (line == null) throw problem(HttpStatus.BAD_REQUEST, "Hay una línea vacía.");
@@ -639,6 +609,14 @@ class PurchaseService {
                 "pricePerGram", line.pricePerGram()
             )).toList()
         ));
+    }
+
+    private String snapshotEditJson(Purchase purchase, List<PurchaseLine> lines) {
+        return json.writeValueAsString(Map.of(
+            "purchase", json.readTree(snapshotJson(purchase, lines)),
+            "receipts", purchases.receipts(purchase.id()).stream().map(receipt ->
+                json.readTree(snapshotMovementJson(purchase, lines, receipt,
+                    purchases.receiptItems(receipt.id()))).get("receipt")).toList()));
     }
 
     private String snapshotMovementJson(Purchase purchase, List<PurchaseLine> lines,

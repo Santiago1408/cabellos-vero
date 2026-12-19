@@ -123,7 +123,7 @@ def main():
         ],
     }
     request(opener, base, "POST", "/api/inventory/opening", opening, csrf)
-    print("1/7 Apertura ficticia creada.")
+    print("1/6 Apertura ficticia creada.")
 
     supplier_a = request(opener, base, "POST", "/api/suppliers",
                          {"name": "Demo · Peluquería Esperanza", "phone": "00000001",
@@ -131,7 +131,7 @@ def main():
     supplier_b = request(opener, base, "POST", "/api/suppliers",
                          {"name": "Demo · Select Hair", "phone": "00000002",
                           "city": "La Paz", "address": "", "mapsUrl": ""}, csrf)
-    print("2/7 Proveedores ficticios creados.")
+    print("2/6 Proveedores ficticios creados.")
 
     request(opener, base, "POST", "/api/purchases", {
         "requestKey": key(), "supplierId": supplier_a["id"],
@@ -140,7 +140,7 @@ def main():
                   line("choco", 40, "100.00", "3.30")],
         "receiveNow": True, "effectiveAt": instant(today - timedelta(days=48), 10),
     }, csrf)
-    received = request(opener, base, "POST", "/api/purchases", {
+    request(opener, base, "POST", "/api/purchases", {
         "requestKey": key(), "supplierId": supplier_a["id"],
         "operationDate": str(today - timedelta(days=6)),
         "lines": [line("normal", 38, "300.00", "2.25"),
@@ -154,12 +154,8 @@ def main():
                   line("choco", 40, "200.00", "3.20")],
         "receiveNow": False, "effectiveAt": None,
     }, csrf)
-    print("3/7 Compras históricas, actual y pendiente creadas.")
+    print("3/6 Compras históricas, actual y pendiente creadas.")
 
-    request(opener, base, "POST", f"/api/purchases/{received['summary']['id']}/payments", {
-        "requestKey": key(), "paymentDate": str(today - timedelta(days=5)),
-        "amount": "500.00", "method": "QR", "reference": "Pago ficticio",
-    }, csrf)
 
     request(opener, base, "POST", "/api/sales", {
         "requestKey": key(), "customerName": "Demo · Estilista del Centro",
@@ -168,7 +164,7 @@ def main():
                   sale_line("choco", 40, "100.00", "105.00", "4.60")],
         "effectiveAt": instant(today - timedelta(days=42), 11),
     }, csrf)
-    delivered = request(opener, base, "POST", "/api/sales", {
+    request(opener, base, "POST", "/api/sales", {
         "requestKey": key(), "customerName": "Demo · Salón Renueva",
         "operationDate": str(today - timedelta(days=4)),
         "lines": [sale_line("normal", 38, "600.00", "630.00", "3.20"),
@@ -181,13 +177,8 @@ def main():
         "lines": [sale_line("premium", 60, "700.00", "735.00", "9.70")],
         "acceptPendingStock": True,
     }, csrf)
-    print("4/7 Ventas históricas, actual y reserva creadas.")
+    print("4/6 Ventas históricas, actual y reserva creadas.")
 
-    request(opener, base, "POST", f"/api/sales/{delivered['summary']['id']}/payments", {
-        "requestKey": key(), "paymentDate": str(today - timedelta(days=3)),
-        "amount": "2000.00", "method": "CASH", "reference": "Cobro ficticio",
-    }, csrf)
-    print("5/7 Pago y cobro ficticios registrados.")
 
     debt = request(opener, base, "POST", "/api/debts", {
         "requestKey": key(), "party": "Demo · Ana Quispe", "phone": "00000003",
@@ -200,13 +191,13 @@ def main():
         "requestKey": key(), "paidOn": str(today - timedelta(days=2)),
         "amount": "1000.00", "note": "Abono ficticio",
     }, csrf)
-    print("6/7 Deuda y abono ficticios registrados.")
+    print("5/6 Deuda y abono ficticios registrados.")
 
     stock = request(opener, base, "GET", "/api/inventory")
     reports = request(opener, base, "GET", "/api/reports/overview")
     if not stock or not reports.get("salesWithDeliveries"):
         raise ValueError("La carga terminó, pero Inventario o Reportes no muestran los datos esperados.")
-    print("7/7 Comprobación básica completada. La base de demostración ya tiene datos.")
+    print("6/6 Comprobación básica completada. La base de demostración ya tiene datos.")
     print("Si hubo un fallo parcial, no ejecutes otra vez el script sobre la misma base.")
 
 

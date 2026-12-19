@@ -14,11 +14,9 @@
       <h2>Inicia sesión</h2>
       <p class="auth-intro">Ingresa con la cuenta asignada por el administrador.</p>
       <form (ngSubmit)="submit()">
-        <label class="field-label">Usuario
-          <input class="field-input" name="username" [(ngModel)]="username" autocomplete="username" required />
+        <label class="field-label"><span>Usuario <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="username" [(ngModel)]="username" autocomplete="username" required />
         </label>
-        <label class="field-label">Contraseña
-          <input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required />
+        <label class="field-label"><span>Contraseña <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required />
         </label>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <button class="btn btn-primary auth-submit" type="submit">Ingresar</button>

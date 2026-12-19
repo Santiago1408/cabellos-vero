@@ -15,7 +15,6 @@ import { ConnectedDebts } from './connected-debts';
 import { ConnectedEmployees } from './connected-employees';
 import { ConnectedSettings } from './connected-settings';
 import { ConnectedOpening } from './connected-opening';
-import { BackupSettings } from '../../data/backup-api';
 import { Icon } from '../../shared/icon/icon';
 import { Theme } from '../../data/theme';
 
@@ -77,8 +76,6 @@ export class ConnectedWorkspace implements OnInit {
   readonly sidebarCollapsed = signal(this.readSidebarCollapsed());
   readonly passwordVisible = signal(false);
   readonly profileOpen = signal(false);
-  readonly backupDue = signal(false);
-  readonly backupDismissed = signal(false);
   readonly message = signal('');
   categoryDraft = '';
   lengthDraft: number | null = null;
@@ -221,8 +218,6 @@ export class ConnectedWorkspace implements OnInit {
       this.username = '';
       this.mobileOpen.set(false);
       this.profileOpen.set(false);
-      this.backupDue.set(false);
-      this.backupDismissed.set(false);
       this.openingOpen.set(false);
     } catch (error) {
       this.error.set(this.errorMessage(error));
@@ -292,18 +287,16 @@ export class ConnectedWorkspace implements OnInit {
   }
 
   private async loadData(): Promise<void> {
-    if (this.session.account()?.role === 'BRANCH_OWNER') { this.categories.set([]); this.lengths.set([]); this.stock.set([]); this.backupDue.set(false); this.dataLoaded.set(true); return; }
+    if (this.session.account()?.role === 'BRANCH_OWNER') { this.categories.set([]); this.lengths.set([]); this.stock.set([]); this.dataLoaded.set(true); return; }
     try {
-      const [categories, lengths, stock, backup] = await Promise.all([
+      const [categories, lengths, stock] = await Promise.all([
         this.api.get<Category[]>('/api/catalog/categories'),
         this.api.get<Length[]>('/api/catalog/lengths'),
         this.session.account()?.role === 'ADMIN' ? this.api.get<StockRow[]>('/api/inventory') : Promise.resolve([]),
-        this.session.account()?.role === 'ADMIN' ? this.api.get<BackupSettings>('/api/backups/settings') : Promise.resolve(null),
       ]);
       this.categories.set(categories);
       this.lengths.set(lengths);
       this.stock.set(stock);
-      this.backupDue.set(backup?.due ?? false);
       this.dataLoaded.set(true);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) {

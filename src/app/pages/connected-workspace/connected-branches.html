@@ -1,57 +1,207 @@
-<div class="page-header"><div><h1>{{ admin() ? 'Sucursales' : 'Mi sucursal' }}</h1><p>Compra y venta de cabezas, capital y entregas de dinero.</p></div><div class="branch-actions"><button class="btn btn-outline" [disabled]="busy()" (click)="refresh()">Actualizar</button>@if(admin()){<button class="btn btn-primary" (click)="begin('branch')">Nueva sucursal</button><button class="btn btn-outline" (click)="begin('owner')">Nuevo dueño</button>}</div></div>
+<div class="page-header"><div><h1>{{ admin() ? 'Sucursales' : 'Mi sucursal' }}</h1></div><div class="branch-actions"><button class="btn btn-outline" [disabled]="busy()" (click)="refresh()">Actualizar</button>@if(admin()){<button class="btn btn-primary" (click)="begin('branch')">Nueva sucursal</button><button class="btn btn-outline" (click)="begin('owner')">Nuevo dueño</button>}</div></div>
 @if(error()){<p class="form-error" role="alert">{{ error() }}</p>}
 @if(message()){<p class="connected-success" role="status">{{ message() }}</p>}
 @if(!detail()){
  @if(admin() && rows().length){<section class="branch-metrics"><div><span>Total registrado</span><strong>{{ total('cash') | number:'1.2-2' }} Bs.</strong></div><div><span>Mi utilidad</span><strong>{{ total('adminDue') | number:'1.2-2' }} Bs.</strong></div><div><span>Anticipos pendientes</span><strong>{{ total('advance') | number:'1.2-2' }} Bs.</strong></div></section>}
- <section class="branch-directory" aria-label="Sucursales registradas">@for(row of rows();track row.branch.id){<button class="card branch-directory-item" (click)="open(row.branch.id)"><div class="branch-directory-identity"><span class="branch-directory-mark">{{ row.branch.name.slice(0,2).toUpperCase() }}</span><div><h2>{{ row.branch.name }}</h2><p>{{ row.branch.ownerName || 'Sin dueño asignado' }}</p><span class="branch-state">{{ row.branch.active ? 'Activa' : 'Desactivada' }}</span></div></div><dl><div><dt>Disponible</dt><dd>{{ row.balances.operatingCash | number:'1.2-2' }} Bs.</dd></div><div><dt>Anticipos pendientes</dt><dd>{{ row.balances.advance | number:'1.2-2' }} Bs.</dd></div><div><dt>Mi utilidad</dt><dd>{{ row.balances.adminDue | number:'1.2-2' }} Bs.</dd></div><div><dt>Cabello</dt><dd>{{ row.balances.stockWeight | number:'1.2-2' }} g</dd></div></dl><span class="branch-directory-open">Ver sucursal</span></button>}@empty{<section class="card branch-panel"><p>{{ busy() ? 'Cargando sucursales…' : admin() ? 'Crea la primera sucursal y asigna su dueño.' : 'Todavía no tienes una sucursal asignada. Contacta al administrador.' }}</p></section>}</section>
+ <section class="branch-directory" aria-label="Sucursales registradas">@for(row of rows();track row.branch.id){<button class="card branch-directory-item" [style.border-color]="row.branch.color" (click)="open(row.branch.id)"><div class="branch-directory-identity"><div><h2>{{ row.branch.name }}</h2><p>{{ row.branch.ownerName || 'Sin dueño asignado' }}</p><span class="branch-state">{{ row.branch.active ? 'Activa' : 'Desactivada' }}</span></div></div><dl><div><dt>Disponible</dt><dd>{{ row.balances.operatingCash | number:'1.2-2' }} Bs.</dd></div><div><dt>Anticipos pendientes</dt><dd>{{ row.balances.advance | number:'1.2-2' }} Bs.</dd></div><div><dt>Mi utilidad</dt><dd>{{ row.balances.adminDue | number:'1.2-2' }} Bs.</dd></div><div><dt>Cabello</dt><dd>{{ row.balances.stockWeight | number:'1.2-2' }} g</dd></div></dl><span class="branch-directory-open">Ver sucursal</span></button>}@empty{<section class="card branch-panel"><p>{{ busy() ? 'Cargando sucursales…' : admin() ? 'Crea la primera sucursal y asigna su dueño.' : 'Todavía no tienes una sucursal asignada. Contacta al administrador.' }}</p></section>}</section>
  @if(admin()){
- <section class="card branch-panel"><h2>Usuarios dueños de sucursal</h2><p>Las cuentas y las sucursales se conservan por separado para los cambios de personal.</p><div class="branch-owner-list">@for(u of users();track u.id){<article><div><strong>{{ u.fullName }}</strong><p>{{ u.username }} · {{ u.active ? 'Activo' : 'Desactivado' }} · {{ u.branchName || 'Sin sucursal' }}</p></div><div class="branch-actions"><button class="btn btn-outline" (click)="begin('owner',u.id)">Editar</button><button class="btn btn-outline" (click)="begin('password',u.id)">Contraseña</button><button class="btn btn-delete-outline" (click)="begin('delete-owner',u.id)">Eliminar</button></div></article>}@empty{<p>Aún no hay dueños registrados.</p>}</div></section>
- }
-} @else if(detail();as d){
- <section class="card branch-panel"><div class="branch-heading"><div><h2>{{ d.branch.name }}</h2><p>Dueño: {{ d.branch.ownerName || 'Sin asignar' }} · {{ d.branch.active ? 'Activa' : 'Desactivada' }}</p></div><div class="branch-actions">@if(admin()){<button class="btn btn-outline" (click)="detail.set(null)">Todas las sucursales</button><button class="btn btn-outline" (click)="begin('assign')">Cambiar dueño</button><button class="btn btn-outline" (click)="begin('branch',d.branch.id)">Editar sucursal</button>}</div></div>
- <div class="branch-metrics"><div><span>Disponible</span><strong>{{ d.balances.operatingCash | number:'1.2-2' }} Bs.</strong></div><div><span>Total registrado</span><strong>{{ d.balances.cash | number:'1.2-2' }} Bs.</strong></div><div><span>Capital</span><strong>{{ d.balances.capital | number:'1.2-2' }} Bs.</strong></div><div><span>Anticipos pendientes</span><strong>{{ d.balances.advance | number:'1.2-2' }} Bs.</strong></div><div><span>{{ admin() ? 'Mi utilidad' : 'Utilidad administrador' }}</span><strong>{{ d.balances.adminDue | number:'1.2-2' }} Bs.</strong></div><div><span>{{ admin() ? 'Utilidad dueño' : 'Mi utilidad' }}</span><strong>{{ (admin()?d.balances.ownerDue:ownPending()) | number:'1.2-2' }} Bs.</strong></div></div>
- <p class="branch-note">Las utilidades pendientes se reservan. Los gastos y las devoluciones de anticipos se pagan con el dinero disponible. El costo recuperado al vender vuelve a estar disponible para compras.</p>
- <div class="branch-actions"><button class="btn btn-primary" [disabled]="!d.branch.active||busy()" (click)="begin('purchase')">Comprar cabeza</button><button class="btn btn-primary" [disabled]="!d.branch.active||!d.branch.ownerId||!available().length||busy()" (click)="begin('sale')">Registrar venta</button><button class="btn btn-outline" [disabled]="!d.branch.active||busy()" (click)="begin('cash')">Registrar dinero</button></div>
+ <section class="card branch-panel">
+   <h2>Dueños de sucursal</h2>
+   <div class="owner-grid">
+     @for (u of users(); track u.id) {
+       <article class="owner-card">
+         <div class="owner-identity">
+           <span class="owner-avatar"><app-icon name="users" /></span>
+           <div class="owner-name"><h3>{{ u.fullName }}</h3><span>{{ u.username }}</span></div>
+           <span class="owner-status" [class.owner-active]="u.active">{{ u.active ? 'Activo' : 'Desactivado' }}</span>
+         </div>
+         <div class="owner-assignment">
+           @let assigned = branchById(u.branchId);
+           <app-icon name="store" [style.color]="assigned?.color || 'var(--color-muted)'" />
+           <div><span>Sucursal</span><strong>{{ u.branchName || 'Sin asignar' }}</strong></div>
+           @if (assigned) { <span class="owner-branch-color" [style.background]="assigned.color" aria-hidden="true"></span> }
+         </div>
+         @if (u.phone) { <div class="owner-phone"><span>Celular</span><strong>{{ u.phone }}</strong></div> }
+         <div class="owner-actions">
+           <button type="button" class="btn btn-outline" (click)="begin('owner',u.id)"><app-icon name="edit" /> Editar</button>
+           <button type="button" class="btn btn-outline" (click)="begin('password',u.id)"><app-icon name="key" /> Contraseña</button>
+           <button type="button" class="btn btn-delete-outline owner-delete" [attr.aria-label]="'Eliminar a ' + u.fullName" title="Eliminar dueño" (click)="begin('delete-owner',u.id)"><app-icon name="trash" /></button>
+         </div>
+       </article>
+     } @empty { <p>Aún no hay dueños registrados.</p> }
+   </div>
  </section>
- <nav class="branch-tabs" aria-label="Secciones de la sucursal">@for(t of tabs();track t[0]){<button class="btn" [class.btn-primary]="tab()===t[0]" [class.btn-outline]="tab()!==t[0]" (click)="tab.set(t[0])">{{ t[1] }}</button>}</nav>
- @if(tab()==='heads'){
-  <section class="card branch-panel"><div class="branch-heading"><div><h2>Inventario de cabezas</h2><p>{{ d.balances.stockWeight | number:'1.2-2' }} g disponibles · costo {{ d.balances.stockCost | number:'1.2-2' }} Bs.</p></div><label class="field-label">Buscar<input class="field-input" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" /></label><label class="branch-check"><input type="checkbox" [ngModel]="includeSold()" (ngModelChange)="includeSold.set($event)" /> Incluir vendidas y anuladas</label></div>
-  <div class="branch-grid">@for(l of visibleLots();track l.id){<article class="branch-item" [class.branch-voided]="l.voidedAt"><h3>{{ l.label }}</h3><p>{{ l.kind==='MIX'?'Mezcla':'Cabeza comprada' }} · {{ l.recordedAt | date:'dd/MM/yyyy HH:mm':'-0400':'es-BO' }} @if(l.voidedAt){ · Anulada}</p><dl><div><dt>Peso disponible</dt><dd>{{ l.remainingWeight | number:'1.2-2' }} / {{ l.originalWeight | number:'1.2-2' }} g</dd></div><div><dt>Costo original</dt><dd>{{ l.originalCost | number:'1.2-2' }} Bs.</dd></div><div><dt>Precio de compra por gramo</dt><dd>{{ l.originalCost/l.originalWeight | number:'1.2-4' }} Bs./g</dd></div><div><dt>Costo del saldo</dt><dd>{{ l.remainingCost | number:'1.2-2' }} Bs.</dd></div></dl>@if(l.seller){<p>Comprado a: {{ l.seller }}</p>}@if(l.note){<p>{{ l.note }}</p>}@if(l.sources.length){<details><summary>Origen de la mezcla</summary>@for(source of l.sources;track source.lotId){<p>{{ source.label }} · {{ source.weight | number:'1.2-2' }} g · {{ source.cost | number:'1.2-2' }} Bs.</p>}</details>}@if(admin()&&!l.voidedAt&&l.remainingWeight===l.originalWeight){<button class="btn btn-outline" (click)="reverse(l.kind,l.id)">Anular con motivo</button>}</article>}@empty{<p>No hay cabezas con estos filtros.</p>}</div>
-  <details class="branch-secondary"><summary>Mezclar cabezas o porciones</summary><p>Conserva el origen y costo de cada porción. No registra una nueva compra ni un ingreso.</p><button class="btn btn-outline" [disabled]="available().length<2||!d.branch.active" (click)="begin('mix')">Crear mezcla</button></details></section>
  }
- @if(tab()==='sales'){
-  <section class="card branch-panel"><h2>Ventas cobradas</h2><p>Venta menos costo del cabello vendido: 50 % para cada parte. Los gastos no reducen este reparto.</p><div class="branch-grid">@for(s of d.sales;track s.id){<article class="branch-item" [class.branch-voided]="s.voidedAt"><div class="branch-heading"><h3>{{ s.customer || 'Venta de cabello' }}</h3><strong>{{ s.amount | number:'1.2-2' }} Bs.</strong></div><p>{{ s.recordedAt | date:'dd/MM/yyyy HH:mm':'-0400':'es-BO' }} · {{ paymentLabel(s.method) }} @if(s.voidedAt){ · Anulada}</p><dl><div><dt>Cabello vendido</dt><dd>{{ s.weight | number:'1.2-2' }} g</dd></div><div><dt>Precio por gramo</dt><dd>{{ s.amount/s.weight | number:'1.2-4' }} Bs./g</dd></div><div><dt>Costo recuperado</dt><dd>{{ s.cost | number:'1.2-2' }} Bs.</dd></div><div><dt>Utilidad del administrador</dt><dd>{{ s.adminShare | number:'1.2-2' }} Bs.</dd></div><div><dt>Utilidad del dueño</dt><dd>{{ s.ownerShare | number:'1.2-2' }} Bs.</dd></div></dl><details><summary>Cabello incluido</summary>@for(p of s.items;track p.lotId){<p>{{ p.label }} · {{ p.weight | number:'1.2-2' }} g · costo {{ p.cost | number:'1.2-2' }} Bs.</p>}</details>@if(s.note){<p>{{ s.note }}</p>}@if(admin()&&!s.voidedAt){<button class="btn btn-outline" (click)="reverse('SALE',s.id)">Anular con motivo</button>}</article>}@empty{<p>No hay ventas en esta página.</p>}</div><div class="table-footer"><button class="btn btn-outline" [disabled]="saleOffset()===0||busy()" (click)="nextSales(-100)">Anterior</button><span>Desde el registro {{ saleOffset()+1 }}</span><button class="btn btn-outline" [disabled]="d.sales.length<100||busy()" (click)="nextSales(100)">Siguiente</button></div></section>
+ } @else if(detail();as d){
+ @if(admin()){<nav class="branch-navigation" aria-label="Navegación de sucursales"><button type="button" class="btn btn-outline" (click)="showAll()">← Sucursales</button><label class="branch-switcher"><span>Sucursal</span><select class="field-input" [ngModel]="d.branch.id" (ngModelChange)="open($event)">@for(row of rows();track row.branch.id){<option [value]="row.branch.id">{{ row.branch.name }}{{ row.branch.active ? '' : ' · Inactiva' }}</option>}</select></label>@if(navigating()){<span role="status" class="branch-note">Cargando sucursal…</span>}</nav>}
+
+ <section class="card branch-panel"><div class="branch-heading"><div><h2><span class="branch-color-dot" [style.background]="d.branch.color"></span>{{ d.branch.name }}</h2><p>Dueño: {{ d.branch.ownerName || 'Sin asignar' }} · {{ d.branch.active ? 'Activa' : 'Desactivada' }}</p></div><div class="branch-actions">@if(admin()){<button class="btn btn-outline" (click)="begin('assign')">Cambiar dueño</button><button class="btn btn-outline" (click)="begin('branch',d.branch.id)">Editar sucursal</button>}</div></div>
+ <div class="branch-metrics"><div><span>Disponible</span><strong>{{ d.balances.operatingCash | number:'1.2-2' }} Bs.</strong></div><div><span>Total registrado</span><strong>{{ d.balances.cash | number:'1.2-2' }} Bs.</strong></div><div><span>Capital</span><strong>{{ d.balances.capital | number:'1.2-2' }} Bs.</strong></div><div><span>Anticipos pendientes</span><strong>{{ d.balances.advance | number:'1.2-2' }} Bs.</strong></div><div><span>{{ admin() ? 'Mi utilidad' : 'Utilidad administrador' }}</span><strong>{{ d.balances.adminDue | number:'1.2-2' }} Bs.</strong></div><div><span>{{ admin() ? 'Utilidad dueño' : 'Mi utilidad' }}</span><strong>{{ (admin()?d.balances.ownerDue:ownPending()) | number:'1.2-2' }} Bs.</strong></div></div>
+
+ <div class="branch-actions"><button class="btn btn-primary" [disabled]="!d.branch.active||busy()||navigating()" (click)="begin('purchase')">Comprar cabeza</button><button class="btn btn-primary" [disabled]="!d.branch.active||!d.branch.ownerId||!available().length||busy()||navigating()" (click)="begin('sale')">Registrar venta</button><button class="btn btn-outline" [disabled]="!d.branch.active||busy()||navigating()" (click)="begin('cash')">Registrar dinero</button></div>
+ </section>
+ <nav class="branch-tabs" aria-label="Secciones de la sucursal">@for(t of tabs();track t[0]){<button class="btn" [attr.aria-current]="tab()===t[0] ? 'page' : null" [class.btn-primary]="tab()===t[0]" [class.btn-outline]="tab()!==t[0]" (click)="tab.set(t[0])">{{ t[1] }}</button>}</nav>
+ @if (tab() === 'heads') {
+  <section class="card branch-panel">
+    <div class="branch-heading">
+      <div><h2>Cabezas</h2><p>{{ d.balances.stockWeight | number:'1.2-2' }} g disponibles · {{ d.balances.stockCost | number:'1.2-2' }} Bs. al costo</p></div>
+      <label class="branch-check"><input type="checkbox" [ngModel]="includeSold()" (ngModelChange)="includeSold.set($event)" /> Incluir vendidas y anuladas</label>
+    </div>
+    <div class="branch-record-grid">
+      @for (l of visibleLots(); track l.id) {
+        <details class="branch-record" [class.branch-record-voided]="l.voidedAt">
+          <summary class="branch-record-summary">
+            <div class="branch-record-main">
+              <h3>{{ l.label }}</h3>
+              <span>{{ l.kind === 'MIX' ? 'Mezcla' : 'Cabeza' }} · {{ l.recordedAt | date:'dd/MM/yy HH:mm':'-0400':'es-BO' }}</span>
+              <span>Compra: {{ l.originalCost | number:'1.2-2' }} Bs.</span>
+            </div>
+            <div class="branch-record-value">
+              @if (l.voidedAt) { <span class="status status-bad">Anulada</span> }
+              @else if (!l.remainingWeight) { <span class="status">Agotada</span> }
+              <span>Disponible</span><strong>{{ l.remainingWeight | number:'1.2-2' }} g</strong>
+            </div>
+            <app-icon class="record-chevron" name="chevron" />
+          </summary>
+          <div class="branch-record-detail">
+            <dl>
+              <div><dt>Peso original</dt><dd>{{ l.originalWeight | number:'1.2-2' }} g</dd></div>
+              <div><dt>Costo por gramo</dt><dd>{{ l.originalCost/l.originalWeight | number:'1.2-4' }} Bs./g</dd></div>
+              <div><dt>Valor disponible</dt><dd>{{ l.remainingCost | number:'1.2-2' }} Bs.</dd></div>
+              @if (l.seller) { <div><dt>Vendedor</dt><dd>{{ l.seller }}</dd></div> }
+            </dl>
+            @if (l.note) { <p>{{ l.note }}</p> }
+            @if (l.sources.length) {
+              <h4>Origen de la mezcla</h4>
+              @for (source of l.sources; track source.lotId) { <p>{{ source.label }} · {{ source.weight | number:'1.2-2' }} g · {{ source.cost | number:'1.2-2' }} Bs.</p> }
+            }
+            @if (admin() && !l.voidedAt && l.remainingWeight === l.originalWeight) { <button type="button" class="btn btn-outline" (click)="reverse(l.kind,l.id)">Anular con motivo</button> }
+          </div>
+        </details>
+      } @empty { <p>No hay cabezas con estos filtros.</p> }
+    </div>
+    <details class="branch-secondary"><summary>Mezclar cabezas o porciones</summary><button class="btn btn-outline" [disabled]="available().length<2||!d.branch.active" (click)="begin('mix')">Crear mezcla</button></details>
+  </section>
  }
- @if(tab()==='cash'){
-  <section class="card branch-panel"><h2>Movimientos de dinero</h2><div class="branch-owner-list">@for(e of d.cash;track e.id){<article [class.branch-voided]="e.reversed"><div><h3>{{ cashLabels[e.kind] }}</h3><p>{{ e.recordedAt | date:'dd/MM/yyyy HH:mm':'-0400':'es-BO' }} · {{ e.actorName }}</p><p>{{ e.note }} @if(e.ownerName){ · {{ e.ownerName }}}</p>@if(e.reversed){<p>Anulado mediante otro movimiento.</p>}</div><div class="branch-entry-actions"><strong [class.branch-negative]="e.cashDelta<0">{{ e.cashDelta | number:'1.2-2' }} Bs.</strong>@if(admin()&&!e.reversed){@if(e.kind!=='SALE'&&e.kind!=='PURCHASE'&&e.kind!=='REVERSAL'&&e.kind!=='ADVANCE_RETURN'&&e.kind!=='ADMIN_PROFIT'){<button class="btn btn-outline" (click)="reverse('CASH',e.id)">Anular</button>}}</div></article>}@empty{<p>No hay movimientos registrados.</p>}</div>
-  @if(admin()){<h3>Utilidades pendientes por dueño</h3>@for(owner of d.owners;track owner.ownerId){<p>{{ owner.ownerName }}: {{ owner.amount | number:'1.2-2' }} Bs.</p>}}</section>
+ @if (tab() === 'sales') {
+  <section class="card branch-panel">
+    <h2>Ventas</h2>
+    <div class="branch-record-grid">
+      @for (s of d.sales; track s.id) {
+        <details class="branch-record" [class.branch-record-voided]="s.voidedAt">
+          <summary class="branch-record-summary">
+            <div class="branch-record-main">
+              <h3>{{ s.customer || 'Venta de cabello' }}</h3>
+              <span>{{ s.recordedAt | date:'dd/MM/yy HH:mm':'-0400':'es-BO' }} · {{ paymentLabel(s.method) }}</span>
+              <span>{{ s.weight | number:'1.2-2' }} g · {{ (s.pricePerKg ?? s.amount/s.weight*1000) | number:'1.2-2' }} Bs./kg</span>
+            </div>
+            <div class="branch-record-value">
+              @if (s.voidedAt) { <span class="status status-bad">Anulada</span> }
+              <span>Total</span><strong>{{ s.amount | number:'1.2-2' }} Bs.</strong>
+            </div>
+            <app-icon class="record-chevron" name="chevron" />
+          </summary>
+          <div class="branch-record-detail">
+            <dl>
+              <div><dt>Costo</dt><dd>{{ s.cost | number:'1.2-2' }} Bs.</dd></div>
+              <div><dt>Utilidad administrador</dt><dd>{{ s.adminShare | number:'1.2-2' }} Bs.</dd></div>
+              <div><dt>Utilidad dueño</dt><dd>{{ s.ownerShare | number:'1.2-2' }} Bs.</dd></div>
+            </dl>
+            <h4>Cabello incluido</h4>
+            @for (p of s.items; track p.lotId) { <p>{{ p.label }} · {{ p.weight | number:'1.2-2' }} g · costo {{ p.cost | number:'1.2-2' }} Bs.</p> }
+            @if (s.note) { <p>{{ s.note }}</p> }
+            @if (admin() && !s.voidedAt) { <button type="button" class="btn btn-outline" (click)="reverse('SALE',s.id)">Anular con motivo</button> }
+          </div>
+        </details>
+      } @empty { <p>No hay ventas en esta página.</p> }
+    </div>
+    <div class="table-footer"><button class="btn btn-outline" [disabled]="saleOffset()===0||busy()" (click)="nextSales(-100)">Anterior</button><span>{{ d.sales.length ? 'Desde el registro ' + (saleOffset()+1) : 'Sin registros' }}</span><button class="btn btn-outline" [disabled]="d.sales.length<100||busy()" (click)="nextSales(100)">Siguiente</button></div>
+  </section>
  }
- @if(admin()&&tab()==='report'){
-  <section class="card branch-panel"><h2>Resumen de la sucursal</h2><p>{{ from || to ? 'Resultados del periodo seleccionado' : 'Todos los registros' }}</p><form class="branch-report-form" (ngSubmit)="loadReport()"><label class="field-label">Desde<input class="field-input" type="date" name="from" [(ngModel)]="from" /></label><label class="field-label">Hasta<input class="field-input" type="date" name="to" [(ngModel)]="to" /></label><button class="btn btn-primary" [disabled]="busy()">Aplicar filtros</button><button type="button" class="btn btn-outline" [disabled]="busy()" (click)="from='';to='';loadReport()">Ver todo</button></form>@if(report();as r){<div class="branch-metrics"><div><span>Compras</span><strong>{{ r.purchases | number:'1.2-2' }} Bs.</strong></div><div><span>Ingresos por {{ r.quantity }} ventas</span><strong>{{ r.revenue | number:'1.2-2' }} Bs.</strong></div><div><span>Costo del cabello vendido</span><strong>{{ r.cost | number:'1.2-2' }} Bs.</strong></div><div><span>Utilidad del administrador</span><strong>{{ r.adminShare | number:'1.2-2' }} Bs.</strong></div><div><span>Utilidad de los dueños</span><strong>{{ r.ownerShare | number:'1.2-2' }} Bs.</strong></div><div><span>Capital</span><strong>{{ r.capital | number:'1.2-2' }} Bs.</strong></div><div><span>Anticipos recibidos</span><strong>{{ r.advances | number:'1.2-2' }} Bs.</strong></div><div><span>Gastos</span><strong>{{ r.expenses | number:'1.2-2' }} Bs.</strong></div><div><span>Anticipos devueltos</span><strong>{{ r.advanceReturns | number:'1.2-2' }} Bs.</strong></div><div><span>Utilidad entregada</span><strong>{{ r.adminDeliveries | number:'1.2-2' }} Bs.</strong></div><div><span>Retiros del dueño</span><strong>{{ r.ownerWithdrawals | number:'1.2-2' }} Bs.</strong></div></div><p>Fechas de Bolivia. Las operaciones anuladas se excluyen. El capital y los anticipos no son ingresos por ventas.</p>}</section>
+ @if (tab() === 'cash') {
+  <section class="card branch-panel">
+    <h2>Movimientos de dinero</h2>
+    <div class="branch-record-grid">
+      @for (e of d.cash; track e.id) {
+        <details class="branch-record" [class.branch-record-voided]="e.reversed">
+          <summary class="branch-record-summary">
+            <div class="branch-record-main">
+              <h3>{{ cashLabels[e.kind] }}</h3>
+              <span>{{ e.recordedAt | date:'dd/MM/yy HH:mm':'-0400':'es-BO' }}</span>
+              @if (e.note) { <span class="record-note-preview">{{ e.note }}</span> }
+            </div>
+            <div class="branch-record-value">
+              @if (e.reversed) { <span class="status status-bad">Anulado</span> }
+              <span>Importe</span><strong [class.branch-negative]="e.cashDelta<0">{{ e.cashDelta | number:'1.2-2' }} Bs.</strong>
+            </div>
+            <app-icon class="record-chevron" name="chevron" />
+          </summary>
+          <div class="branch-record-detail">
+            <dl><div><dt>Registrado por</dt><dd>{{ e.actorName }}</dd></div>@if (e.ownerName) { <div><dt>Dueño</dt><dd>{{ e.ownerName }}</dd></div> }</dl>
+            @if (e.note) { <p>{{ e.note }}</p> }
+            @if (admin() && !e.reversed && e.kind!=='SALE' && e.kind!=='PURCHASE' && e.kind!=='REVERSAL' && e.kind!=='ADVANCE_RETURN' && e.kind!=='ADMIN_PROFIT') { <button type="button" class="btn btn-outline" (click)="reverse('CASH',e.id)">Anular</button> }
+          </div>
+        </details>
+      } @empty { <p>No hay movimientos registrados.</p> }
+    </div>
+    @if (admin() && d.owners.length) {
+      <h3 class="branch-report-subheading">Utilidades pendientes por dueño</h3>
+      <div class="branch-record-grid">
+        @for (owner of d.owners; track owner.ownerId) {
+          <article class="branch-record branch-record-static"><div class="branch-record-main"><h3>{{ owner.ownerName }}</h3></div><div class="branch-record-value"><span>Pendiente</span><strong>{{ owner.amount | number:'1.2-2' }} Bs.</strong></div></article>
+        }
+      </div>
+    }
+  </section>
  }
- @if(admin()&&tab()==='history'){<section class="card branch-panel"><h2>Historial de la sucursal</h2><app-audit-history [entries]="d.history" [names]="names" /></section>}
+ @if (admin() && tab() === 'report') {
+  <section class="card branch-panel">
+    <h2>Resultados de la sucursal</h2><p class="branch-note">Las operaciones anuladas se excluyen de su periodo original.</p>
+    <form class="branch-report-form" (ngSubmit)="loadReport()"><label class="field-label">Desde<input class="field-input" type="date" name="from" [(ngModel)]="from" /></label><label class="field-label">Hasta<input class="field-input" type="date" name="to" [(ngModel)]="to" /></label><button class="btn btn-primary" [disabled]="busy()">Aplicar filtros</button><button type="button" class="btn btn-outline" [disabled]="busy()" (click)="from='';to='';loadReport()">Ver todo</button></form>
+    @if (report(); as r) {
+      <div class="branch-report-highlight">
+        <span>Utilidad total</span><strong>{{ r.adminShare+r.ownerShare | number:'1.2-2' }} Bs.</strong>
+        <div><span>Administrador <b>{{ r.adminShare | number:'1.2-2' }} Bs.</b></span><span>Dueños <b>{{ r.ownerShare | number:'1.2-2' }} Bs.</b></span></div>
+      </div>
+      <h3 class="branch-report-subheading">Compras y ventas</h3>
+      <div class="branch-record-grid">
+        @for (metric of [['Ingresos',r.revenue],['Compras',r.purchases],['Costo vendido',r.cost]]; track metric[0]) {
+          <article class="branch-record branch-report-metric"><span>{{ metric[0] }}</span><strong>{{ metric[1] | number:'1.2-2' }} Bs.</strong></article>
+        }
+        <article class="branch-record branch-report-metric"><span>Ventas</span><strong>{{ r.quantity }}</strong><small>{{ r.weight | number:'1.2-2' }} g vendidos</small></article>
+      </div>
+      <h3 class="branch-report-subheading">Movimientos de dinero</h3>
+      <div class="branch-record-grid">
+        @for (metric of [['Capital',r.capital],['Anticipos recibidos',r.advances],['Gastos',r.expenses],['Anticipos devueltos',r.advanceReturns],['Utilidad entregada',r.adminDeliveries],['Retiros del dueño',r.ownerWithdrawals]]; track metric[0]) {
+          <article class="branch-record branch-report-metric"><span>{{ metric[0] }}</span><strong>{{ metric[1] | number:'1.2-2' }} Bs.</strong></article>
+        }
+      </div>
+    }
+  </section>
+ }
 }
 @if(form();as f){
  <div class="modal-backdrop" (click)="close()"><section class="modal-card operation-modal" role="dialog" aria-modal="true" aria-labelledby="branch-form-title" (click)="$event.stopPropagation()"><div class="modal-header"><h2 id="branch-form-title">{{ f==='branch'?'Sucursal':f==='assign'?'Asignar dueño':f==='owner'?'Usuario dueño de sucursal':f==='delete-owner'?'Eliminar dueño':f==='password'?'Contraseña del dueño':f==='purchase'?'Comprar cabeza':f==='sale'?'Registrar venta':f==='mix'?'Crear mezcla':f==='cash'?'Registrar dinero':'Anular movimiento' }}</h2><button class="icon-button" aria-label="Cerrar" [disabled]="busy()" (click)="close()">✕</button></div>
  <form class="modal-form branch-form" (ngSubmit)="save()">
- @if(f==='branch'||f==='owner'){<label class="field-label">{{ f==='branch'?'Nombre de la sucursal':'Nombre completo' }}<input class="field-input" name="name" [(ngModel)]="name" maxlength="160" required /></label>}
- @if(f==='branch'&&editingId){<label class="branch-check"><input type="checkbox" name="active" [(ngModel)]="active" /> Sucursal activa</label><label class="field-label">Motivo<input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
- @if(f==='owner'){<div class="form-grid"><label class="field-label">Usuario<input class="field-input" name="username" [(ngModel)]="username" maxlength="80" required autocomplete="off" /></label><label class="field-label">Celular<input class="field-input" name="phone" [(ngModel)]="phone" maxlength="40" /></label></div>@if(editingId){<label class="branch-check"><input type="checkbox" name="active" [(ngModel)]="active" /> Cuenta activa</label>}@else{<label class="field-label">Contraseña inicial<input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="new-password" maxlength="72" required /></label>}@if(editingId){<label class="field-label">Motivo de la edición<input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}}
- @if(f==='delete-owner'){<p>Se eliminará el acceso del dueño y se liberará su sucursal. Sus operaciones y utilidades pendientes se conservan.</p><label class="field-label">Motivo<input class="field-input" name="reason" [(ngModel)]="reason" required maxlength="500" /></label>}
- @if(f==='password'){<label class="field-label">Nueva contraseña<input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="new-password" maxlength="72" required /></label><label class="field-label">Motivo<input class="field-input" name="reason" [(ngModel)]="reason" required maxlength="500" /></label>}
- @if(f==='assign'){<p>El dueño anterior perderá acceso a esta sucursal. Sus operaciones y utilidades pendientes conservan su identidad.</p><label class="field-label">Dueño<select class="field-input" name="owner" [(ngModel)]="ownerId"><option value="">Sin dueño asignado</option>@for(u of users();track u.id){@if(u.active&&(!u.branchId||u.branchId===detail()?.branch?.id)){<option [value]="u.id">{{ u.fullName }} · {{ u.username }}</option>}}</select></label><label class="field-label">Motivo<input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
- @if(f==='purchase'||f==='mix'){<label class="field-label">Identificación de la cabeza o mezcla<input class="field-input" name="label" [(ngModel)]="label" maxlength="160" placeholder="Ej.: Cabeza 001 · cabello largo" required /></label>}
- @if(f==='purchase'){<label class="field-label">Comprado a (opcional)<input class="field-input" name="seller" [(ngModel)]="seller" maxlength="160" /></label><div class="form-grid"><label class="field-label">Peso (g)<input class="field-input" name="weight" type="number" [(ngModel)]="weight" min="0.01" step="0.01" required /></label><label class="field-label">Total pagado (Bs.)<input class="field-input" name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required /></label></div>@if(weight&&amount){<p class="fulfillment-progress">Precio de compra: {{ amount/weight | number:'1.2-4' }} Bs./g</p>}<p>Se paga completa con el dinero disponible de la sucursal.</p>}
+ @if(f==='branch'||f==='owner'){<label class="field-label"><span>{{ f==='branch'?'Nombre de la sucursal':'Nombre completo' }} <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="name" [(ngModel)]="name" maxlength="160" required /></label>}
+ @if(f==='branch'){<fieldset class="branch-colors"><legend>Color de la sucursal <span class="required-mark" aria-hidden="true">*</span></legend>@for(c of colors;track c[1]){<label class="branch-color-option"><input type="radio" name="branchColor" [value]="c[1]" [(ngModel)]="color" /><span class="branch-color-swatch" [style.background]="c[1]"><span aria-hidden="true">✓</span></span><span>{{ c[0] }}</span></label>}</fieldset>}
+ @if(f==='branch'&&editingId){<label class="branch-check"><input type="checkbox" name="active" [(ngModel)]="active" /> Sucursal activa</label><label class="field-label"><span>Motivo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
+ @if(f==='owner'){<div class="form-grid"><label class="field-label"><span>Usuario <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="username" [(ngModel)]="username" maxlength="80" required autocomplete="off" /></label><label class="field-label">Celular<input class="field-input" name="phone" [(ngModel)]="phone" maxlength="40" /></label></div>@if(editingId){<label class="branch-check"><input type="checkbox" name="active" [(ngModel)]="active" /> Cuenta activa</label>}@else{<label class="field-label"><span>Contraseña inicial <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="new-password" maxlength="72" required /></label>}@if(editingId){<label class="field-label"><span>Motivo de la edición <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}}
+ @if(f==='delete-owner'){<p>Se eliminará el acceso del dueño y se liberará su sucursal. Sus operaciones y utilidades pendientes se conservan.</p><label class="field-label"><span>Motivo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" required maxlength="500" /></label>}
+ @if(f==='password'){<label class="field-label"><span>Nueva contraseña <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="password" name="password" [(ngModel)]="password" autocomplete="new-password" maxlength="72" required /></label><label class="field-label"><span>Motivo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" required maxlength="500" /></label>}
+ @if(f==='assign'){<p>El dueño anterior perderá acceso a esta sucursal. Sus operaciones y utilidades pendientes conservan su identidad.</p><label class="field-label">Dueño<select class="field-input" name="owner" [(ngModel)]="ownerId"><option value="">Sin dueño asignado</option>@for(u of users();track u.id){@if(u.active&&(!u.branchId||u.branchId===detail()?.branch?.id)){<option [value]="u.id">{{ u.fullName }} · {{ u.username }}</option>}}</select></label><label class="field-label"><span>Motivo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
+ @if(f==='purchase'||f==='mix'){<label class="field-label"><span>Nombre <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="label" [(ngModel)]="label" maxlength="160" placeholder="Ej.: Cabeza 001 · cabello largo" required /></label>}
+ @if(f==='purchase'){<label class="field-label">Vendedor (opcional)<input class="field-input" name="seller" [(ngModel)]="seller" maxlength="160" /></label><div class="form-grid"><label class="field-label"><span>Peso (g) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="weight" type="number" [(ngModel)]="weight" min="0.01" step="0.01" required /></label><label class="field-label"><span>Importe (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required /></label></div>@if(weight&&amount){<div class="branch-form-total"><span>Total de compra</span><strong>{{ amount | number:'1.2-2' }} <small>Bs.</small></strong><small>{{ weight | number:'1.2-2' }} g · {{ amount/weight | number:'1.2-4' }} Bs./g</small></div>}}
  @if(f==='sale'||f==='mix'){
- <div class="line-heading"><h3>Selecciona el cabello y su peso</h3><button type="button" class="btn btn-outline" (click)="addPart()">Añadir cabeza</button></div>
- @for(p of parts;track $index;let i=$index){<div class="branch-part"><label class="field-label">Cabeza o mezcla<select class="field-input" [name]="'lot'+i" [(ngModel)]="p.lotId" (ngModelChange)="selectLot(i)" required><option value="">Seleccionar</option>@for(l of available();track l.id){<option [value]="l.id">{{ l.label }} · {{ l.remainingWeight | number:'1.2-2' }} g disponibles</option>}</select></label><label class="field-label">Peso (g)<input class="field-input" type="number" [name]="'part'+i" [(ngModel)]="p.weight" min="0.01" step="0.01" required /></label><button type="button" class="btn btn-outline" [disabled]="parts.length===1" (click)="parts.splice(i,1)">Quitar</button></div>}
+ <div class="line-heading"><h3>Cabello a vender</h3><button type="button" class="btn btn-outline" (click)="addPart()">Añadir cabeza</button></div>
+ @for(p of parts;track $index;let i=$index){<div class="branch-part"><label class="field-label"><span>Cabeza o mezcla <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" [name]="'lot'+i" [(ngModel)]="p.lotId" (ngModelChange)="selectLot(i)" required><option value="">Seleccionar</option>@for(l of available();track l.id){<option [value]="l.id">{{ l.label }} · {{ l.remainingWeight | number:'1.2-2' }} g disponibles</option>}</select></label><label class="field-label"><span>Peso (g) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" type="number" [name]="'part'+i" [(ngModel)]="p.weight" min="0.01" step="0.01" required /></label><button type="button" class="btn btn-outline" [disabled]="parts.length===1" (click)="parts.splice(i,1)">Quitar</button></div>}
  <p class="fulfillment-progress">{{ selectedWeight | number:'1.2-2' }} g · costo estimado {{ estimatedCost | number:'1.2-2' }} Bs.</p>
- @if(f==='sale'){<div class="form-grid"><label class="field-label">Total cobrado (Bs.)<input class="field-input" name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required /></label><label class="field-label">Pago<select class="field-input" name="method" [(ngModel)]="method"><option value="CASH">Efectivo</option><option value="QR">QR</option><option value="TRANSFER">Transferencia</option><option value="OTHER">Otro</option></select></label></div>@if(amount&&selectedWeight){<p>Precio de venta: <strong>{{ amount/selectedWeight | number:'1.2-4' }} Bs./g</strong> · utilidad estimada {{ amount-estimatedCost | number:'1.2-2' }} Bs.</p>}<label class="field-label">Cliente o referencia (opcional)<input class="field-input" name="customer" [(ngModel)]="customer" maxlength="160" /></label><p>La venta se cobra completa. El sistema rechaza ventas por debajo del costo.</p>}
+ @if(f==='sale'){<div class="form-grid"><label class="field-label"><span>Precio por kilo (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="pricePerKg" type="number" [(ngModel)]="pricePerKg" min="0.01" step="0.01" required /></label><label class="field-label"><span>Pago <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" name="method" [(ngModel)]="method"><option value="CASH">Efectivo</option><option value="QR">QR</option><option value="TRANSFER">Transferencia</option><option value="OTHER">Otro</option></select></label></div>@if(pricePerKg&&selectedWeight){<div class="branch-form-total"><span>Total de venta</span><strong>{{ saleAmount | number:'1.2-2' }} <small>Bs.</small></strong><small>{{ selectedWeight | number:'1.2-2' }} g · {{ pricePerKg | number:'1.2-2' }} Bs./kg</small><div class="sale-estimate" [class.branch-negative]="saleAmount < estimatedCost">Utilidad estimada: {{ saleAmount-estimatedCost | number:'1.2-2' }} Bs.</div>@if(saleAmount < estimatedCost){<p class="form-error" role="alert">El total es menor al costo del cabello.</p>}</div>}<label class="field-label">Cliente (opcional)<input class="field-input" name="customer" [(ngModel)]="customer" maxlength="160" /></label>}
  }
- @if(f==='cash'){<label class="field-label">Movimiento<select class="field-input" name="kind" [(ngModel)]="cashKind">@if(admin()){<option value="CAPITAL">Capital</option><option value="ADVANCE">Anticipo</option>}<option value="EXPENSE">Gasto</option>@if(admin()){<option value="ADVANCE_RETURN">Devolver anticipo</option><option value="ADMIN_PROFIT">Entregar utilidad</option>}<option value="OWNER_WITHDRAWAL">Retirar utilidad</option></select></label><label class="field-label">Importe (Bs.)<input class="field-input" name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required /></label>@if(cashKind==='OWNER_WITHDRAWAL'&&admin()){<label class="field-label">Dueño que recibe el retiro<select class="field-input" name="owner" [(ngModel)]="ownerId" required><option value="">Seleccionar</option>@for(o of detail()?.owners;track o.ownerId){<option [value]="o.ownerId">{{ o.ownerName }} · {{ o.amount | number:'1.2-2' }} Bs. pendientes</option>}</select></label>}}
- @if(f==='reverse'){<p>La anulación conserva el original y registra su reversión. Para corregir datos, anula y registra nuevamente la operación correcta. Si ya se utilizó el cabello o se retiró la utilidad, primero deberán revertirse los movimientos dependientes.</p><label class="field-label">Motivo obligatorio<input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
- @if(f==='purchase'||f==='mix'||f==='sale'||f==='cash'){<label class="field-label">{{ f==='cash'?'Motivo o detalle obligatorio':'Detalle (opcional)' }}<textarea class="field-input" name="note" [(ngModel)]="note" maxlength="500" [required]="f==='cash'"></textarea></label>@if(f!=='cash'){<p class="branch-note">La fecha, hora y cuenta responsable se registran automáticamente.</p>}}
+ @if(f==='cash'){<label class="field-label"><span>Movimiento <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" name="kind" [(ngModel)]="cashKind">@if(admin()){<option value="CAPITAL">Capital</option><option value="ADVANCE">Anticipo</option>}<option value="EXPENSE">Gasto</option>@if(admin()){<option value="ADVANCE_RETURN">Devolver anticipo</option><option value="ADMIN_PROFIT">Entregar utilidad</option>}<option value="OWNER_WITHDRAWAL">Retirar utilidad</option></select></label><label class="field-label"><span>Importe (Bs.) <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required /></label>@if(cashKind==='OWNER_WITHDRAWAL'&&admin()){<label class="field-label"><span>Dueño que recibe el retiro <span class="required-mark" aria-hidden="true">*</span></span><select class="field-input" name="owner" [(ngModel)]="ownerId" required><option value="">Seleccionar</option>@for(o of detail()?.owners;track o.ownerId){<option [value]="o.ownerId">{{ o.ownerName }} · {{ o.amount | number:'1.2-2' }} Bs. pendientes</option>}</select></label>}}
+ @if(f==='reverse'){<p>La anulación conserva el original y registra su reversión. Para corregir datos, anula y registra nuevamente la operación correcta. Si ya se utilizó el cabello o se retiró la utilidad, primero deberán revertirse los movimientos dependientes.</p><label class="field-label"><span>Motivo <span class="required-mark" aria-hidden="true">*</span></span><input class="field-input" name="reason" [(ngModel)]="reason" maxlength="500" required /></label>}
+ @if(f==='purchase'||f==='mix'||f==='sale'||f==='cash'){<label class="field-label"><span>{{ f==='cash'?'Motivo o detalle':'Detalle (opcional)' }} @if (f === 'cash') { <span class="required-mark" aria-hidden="true">*</span> }</span><textarea class="field-input" name="note" [(ngModel)]="note" maxlength="500" [required]="f==='cash'"></textarea></label>}
  @if(formError()){<p class="form-error" role="alert">{{ formError() }}</p>}
- <div class="modal-actions"><button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy()?'Guardando…':'Guardar' }}</button></div>
+ <div class="modal-actions"><button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy()?'Guardando…':f==='purchase'?'Registrar compra':f==='sale'?'Registrar venta':'Guardar' }}</button></div>
  </form></section></div>
 }

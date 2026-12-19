@@ -1,8 +1,8 @@
 export type DebtSummary = {
   id: string; party: string; phone: string; kind: 'RECEIVABLE' | 'PAYABLE';
   total: number; paid: number; balance: number; openedOn: string; dueOn: string;
-  notes: string; status: 'PAID' | 'OVERDUE' | 'PARTIAL' | 'PENDING';
-  createdAt: string; updatedAt: string; version: number;
+  notes: string; status: 'PAID' | 'OVERDUE' | 'PARTIAL' | 'PENDING' | 'CANCELED';
+  createdAt: string; updatedAt: string; version: number; voidedAt: string | null;
 };
 export type DebtPayment = {
   id: string; paidOn: string; amount: number; note: string;
